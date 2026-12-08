@@ -21,7 +21,21 @@
           "NSPhotoLibraryAddUsageDescription": "Fotos gemmer billeder i dit bibliotek."
         }
       },
-      "versions": []
+      "versions": [
+        {
+          "version": "1.0.0",
+          "buildVersion": "1",
+          "date": "2026-12-08T22:38:02Z",
+          "localizedDescription": "Build 1",
+          "downloadURL": "https://github.com/Thyxo/RePhoto/releases/download/v1.0.0-1/RePhoto.ipa",
+          "size": 20338327,
+          "minOSVersion": "18.0"
+        }
+      ],
+      "version": "1.0.0",
+      "versionDate": "2026-12-08T22:38:02Z",
+      "downloadURL": "https://github.com/Thyxo/RePhoto/releases/download/v1.0.0-1/RePhoto.ipa",
+      "size": 20338327
     }
   ],
   "news": []
