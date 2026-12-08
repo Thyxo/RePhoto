@@ -1,0 +1,5 @@
+# Genereres af XcodeGen / Xcode
+RePhoto.xcodeproj/
+RePhoto/Info.plist
+build/
+DerivedData/

@@ -1,0 +1,313 @@
+// Hemmeligt panel (5 hurtige tryk på "Bibliotek"): billedet, kortene, indtastning, skift, realisme og relæ.
+import PhotosUI
+import SwiftUI
+
+struct SecretPanel: View {
+    @Environment(AppState.self) private var app
+    @Environment(\.dismiss) private var dismiss
+    @State private var pick: PhotosPickerItem?
+    @State private var startSettings = Settings()
+    @State private var asNext = false
+    @State private var editing = false
+    @State private var fingers: CGImage?
+    @State private var showFingers = false
+    @State private var relayText = ""
+    @State private var saved = ""
+
+    var body: some View {
+        @Bindable var app = app
+        let trick = app.trick
+        NavigationStack {
+            Form {
+                // MARK: Billedet
+                Section {
+                    HStack(alignment: .top, spacing: 12) {
+                        TrickPreview(showQuad: true, fingers: showFingers ? fingers : nil)
+                            .frame(width: 120, height: 160)
+                            .clipShape(RoundedRectangle(cornerRadius: 8))
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text(statusText).font(.headline)
+                            Text("Nu: \(trick.current?.label ?? "originalen")")
+                                .font(.subheadline)
+                            Text("Næste: \(trick.next?.label ?? "–")")
+                                .font(.subheadline).foregroundStyle(.secondary)
+                            if trick.hands > 0 {
+                                Text("\(trick.hands) hånd\(trick.hands == 1 ? "" : "er") fundet")
+                                    .font(.footnote).foregroundStyle(.secondary)
+                            }
+                            if !app.status.isEmpty { Text(app.status).font(.footnote).foregroundStyle(.secondary) }
+                        }
+                    }
+                    if trick.base != nil {
+                        Button("Justér kortets hjørner …") { editing = true }
+                        Button("Find kortet igen") {
+                            trick.forgetManualQuad()
+                            Task { await app.reloadLibrary(force: true); await forceReprepare() }
+                        }
+                        Toggle("Vis fingre (sort = bevares)", isOn: $showFingers)
+                            .onChange(of: showFingers) { _, on in
+                                if on { Task { fingers = await trick.fingerPreview() } }
+                            }
+                        Button("Nulstil (vis originalen)", role: .destructive) { app.panic() }
+                    } else if !RealPhotos.shared.authorized {
+                        Button("Giv adgang til fotos") { Task { await app.requestPhotos() } }
+                    }
+                } header: { Text("Billedet") } footer: {
+                    Text("Det nyeste foto i kamerarullen bruges. Tag billedet med den rigtige Kamera-app, og åbn så denne app. Grøn ramme = kortet.")
+                }
+
+                // MARK: Kort
+                Section {
+                    Picker("Vælg", selection: $asNext) {
+                        Text("Vis nu").tag(false)
+                        Text("Som næste").tag(true)
+                    }
+                    .pickerStyle(.segmented)
+                    CardGrid(selected: asNext ? trick.next : trick.current) { c in
+                        if asNext { trick.setNext(c, s: app.s) } else { trick.setCurrent(c, s: app.s) }
+                    }
+                } header: { Text("Kort (test / fast forudsigelse)") }
+
+                // MARK: Kilde
+                Section("Hvilket foto") {
+                    Picker("Foto", selection: $app.s.source) {
+                        Text("Nyeste").tag("latest")
+                        Text("Valgt").tag("pinned")
+                    }
+                    .pickerStyle(.segmented)
+                    if app.s.source == "pinned" {
+                        PhotosPicker(selection: $pick, matching: .images, photoLibrary: .shared()) {
+                            Label(app.s.pinnedID.isEmpty ? "Vælg foto …" : "Vælg et andet foto …", systemImage: "photo")
+                        }
+                    }
+                }
+
+                // MARK: Indtastning
+                Section {
+                    Toggle("I biblioteket: 2 tryk = kortet", isOn: $app.s.gridInput)
+                    Toggle("I billedet: 2 tryk = næste kort", isOn: $app.s.viewerInput)
+                    Toggle("Øve-tilstand (vis zonerne)", isOn: $app.s.practice)
+                    Toggle("Lille vibration", isOn: $app.s.haptics)
+                } header: { Text("Hemmelig indtastning") } footer: {
+                    Text("1. tryk = værdi (4 × 4: A 2 3 4 / 5 6 7 8 / 9 10 J Q / K i hele nederste række). 2. tryk = kulør: ♣ øverst v, ♥ øverst h, ♠ nederst v, ♦ nederst h. Hold 1 sek. på \"Bibliotek\" = panik (originalen igen).")
+                }
+
+                // MARK: Skift
+                Section {
+                    Toggle("Gnid på kortet", isOn: $app.s.changeRub)
+                    Toggle("Lydstyrkeknap", isOn: $app.s.changeVolume)
+                } header: { Text("Skift til næste kort") } footer: {
+                    Text("Næste kort tastes i billedet eller kommer via relæet. Det skifter, mens fingeren dækker kortet.")
+                }
+
+                // MARK: Realisme
+                Section {
+                    slider("Lys", $app.s.brightness, 0.6...1.4, pct: true)
+                    slider("Sort-niveau", $app.s.blackLevel, 0...2.5, pct: true)
+                    slider("Blødhed", $app.s.softness, 0...3, pct: true)
+                    slider("Korn", $app.s.grain, 0...0.08, pct: false)
+                    slider("Større end det gamle kort", $app.s.expand, 0...0.08, pct: false)
+                    Toggle("Bevar fingre over kortet", isOn: $app.s.keepFingers)
+                    Stepper("Drej kortet: \(app.s.turns * 90)°", value: $app.s.turns, in: 0...3)
+                } header: { Text("Realisme") } footer: {
+                    Text("Lys og farvetone måles automatisk på det gamle kort. Justér kun, hvis det nye kort ser forkert ud.")
+                }
+
+                // MARK: Relæ
+                Section {
+                    HStack {
+                        TextField("Rum-kode", text: $app.s.room)
+                            .textInputAutocapitalization(.never).autocorrectionDisabled()
+                        Circle().fill(relayColor).frame(width: 10, height: 10)
+                        Text(relayStatusText).font(.footnote).foregroundStyle(.secondary)
+                    }
+                    Toggle("Feltet \"kort\"", isOn: $app.s.listenCard)
+                    Toggle("Google-søgning (\"google\")", isOn: $app.s.listenGoogle)
+                    Toggle("Navn fra Noter+ (\"force\")", isOn: $app.s.listenForce)
+                    HStack {
+                        TextField("fx KH eller hjerter konge", text: $relayText).autocorrectionDisabled()
+                        Button("Send") { let t = relayText; Task { await app.relayTest(t) } }.buttonStyle(.borderless)
+                    }
+                } header: { Text("Relæ") } footer: {
+                    Text("Samme relæ som Mosaik, Noter+ og Lommeregneren. Kortet kan skrives som KH, 10♦, \"hjerter konge\" eller \"queen of hearts\".")
+                }
+
+                // MARK: Kamerarulle
+                Section {
+                    Stepper("Ægte fotos nederst: \(app.s.realCount)", value: $app.s.realCount, in: 6...300, step: 6)
+                    if !RealPhotos.shared.authorized {
+                        Button("Giv adgang til fotos") { Task { await app.requestPhotos() } }
+                    } else {
+                        Text("\(app.realLoaded) indlæst\(RealPhotos.shared.limited ? " (begrænset adgang – giv adgang til alle fotos i Indstillinger)" : "")")
+                            .font(.footnote).foregroundStyle(.secondary)
+                    }
+                    if trick.overlay != nil {
+                        Button("Gem billedet med kortet i kamerarullen") {
+                            Task {
+                                let asset = RealPhotos.shared.assets.first { $0.localIdentifier == trick.assetID }
+                                if let img = trick.composite(), await RealPhotos.shared.saveCopy(img, like: asset) {
+                                    saved = "Gemt (samme dato som originalen)"
+                                } else { saved = "Kunne ikke gemme" }
+                            }
+                        }
+                        if !saved.isEmpty { Text(saved).font(.footnote).foregroundStyle(.secondary) }
+                    }
+                } header: { Text("Kamerarulle") } footer: {
+                    Text("De nyeste fotos ligger nederst. Resten er fra den indbyggede pulje.")
+                }
+
+                Section("Bibliotek") {
+                    Stepper("Emner: \(Dates.number(app.s.itemCount))", value: $app.s.itemCount, in: 300...20000, step: 100)
+                    TextField("Ord efter antal", text: $app.s.itemsWord)
+                    Button("Bland biblioteket igen") { app.reshuffle() }
+                }
+            }
+            .navigationTitle("RePhoto")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) { Button("Færdig") { dismiss() } }
+            }
+            .sheet(isPresented: $editing) { CornerEditor() }
+        }
+        .onAppear { startSettings = app.s }
+        .onDisappear { applyChanges() }
+        .onChange(of: pick) { _, item in
+            guard let item else { return }
+            if let id = item.itemIdentifier {
+                app.s.pinnedID = id
+                Task { await app.reloadLibrary(force: true) }
+            } else {
+                app.status = "Fotoet kunne ikke vælges (mangler adgang?)"
+            }
+            pick = nil
+        }
+    }
+
+    private func forceReprepare() async {
+        app.trick.clear()
+        await app.pickTrickPhoto()
+    }
+
+    private func applyChanges() {
+        let a = startSettings, b = app.s
+        if a.room != b.room { app.connectRelay() }
+        if a.itemCount != b.itemCount || a.realCount != b.realCount || a.source != b.source || a.pinnedID != b.pinnedID {
+            Task { await app.reloadLibrary(force: true) }
+        }
+        if a.brightness != b.brightness || a.blackLevel != b.blackLevel || a.softness != b.softness || a.grain != b.grain
+            || a.expand != b.expand || a.keepFingers != b.keepFingers || a.turns != b.turns {
+            app.trick.rerender(s: b)
+        }
+    }
+
+    private var statusText: String {
+        switch app.trick.status {
+        case .none: return "Intet foto"
+        case .loading: return "Leder efter kortet …"
+        case .found: return "Kortet er fundet"
+        case .guessed: return "Intet kort fundet – justér hjørnerne"
+        case .failed: return "Kunne ikke hente fotoet"
+        }
+    }
+
+    private func slider(_ title: String, _ v: Binding<Double>, _ r: ClosedRange<Double>, pct: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text("\(title): \(pct ? "\(Int((v.wrappedValue * 100).rounded())) %" : String(format: "%.3f", v.wrappedValue))")
+                .font(.subheadline)
+            Slider(value: v, in: r, onEditingChanged: { editing in
+                if !editing { app.trick.rerender(s: app.s) }
+            })
+        }
+    }
+
+    private var relayColor: Color {
+        switch app.relayStatus {
+        case "online": return .green
+        case "connecting": return .orange
+        case "offline": return .red
+        default: return .gray
+        }
+    }
+    private var relayStatusText: String {
+        switch app.relayStatus {
+        case "online": return "Forbundet"
+        case "connecting": return "Forbinder …"
+        case "offline": return "Offline"
+        default: return "Fra"
+        }
+    }
+}
+
+/// Fotoet med kortet (og evt. den fundne firkant / fingrene) til panelet
+struct TrickPreview: View {
+    @Environment(AppState.self) private var app
+    var showQuad = true
+    var fingers: CGImage? = nil
+
+    var body: some View {
+        let t = app.trick
+        GeometryReader { geo in
+            let a = max(0.1, t.aspect)
+            let w = min(geo.size.width, geo.size.height * a), h = w / a
+            ZStack(alignment: .topLeading) {
+                Color.black
+                if let base = t.base {
+                    Image(decorative: base, scale: 1).resizable().frame(width: w, height: h)
+                    if let o = t.overlay {
+                        Image(decorative: o.image, scale: 1).resizable()
+                            .frame(width: o.rect.width * w, height: o.rect.height * h)
+                            .offset(x: o.rect.minX * w, y: o.rect.minY * h)
+                    }
+                    if let f = fingers {
+                        Image(decorative: f, scale: 1).resizable().frame(width: w, height: h)
+                            .blendMode(.multiply).opacity(0.8)
+                    }
+                    if showQuad, let q = t.quad {
+                        Path { p in
+                            p.move(to: CGPoint(x: q.tl.x * w, y: q.tl.y * h))
+                            p.addLine(to: CGPoint(x: q.tr.x * w, y: q.tr.y * h))
+                            p.addLine(to: CGPoint(x: q.br.x * w, y: q.br.y * h))
+                            p.addLine(to: CGPoint(x: q.bl.x * w, y: q.bl.y * h))
+                            p.closeSubpath()
+                        }
+                        .stroke(t.status == .found ? Color.green : Color.orange, lineWidth: 1.5)
+                    }
+                } else if t.status == .loading {
+                    ProgressView().frame(width: geo.size.width, height: geo.size.height)
+                }
+            }
+            .frame(width: w, height: h)
+            .frame(width: geo.size.width, height: geo.size.height)
+        }
+    }
+}
+
+/// 52 kort i fire rækker (én pr. kulør)
+struct CardGrid: View {
+    var selected: Card?
+    var pick: (Card?) -> Void
+
+    var body: some View {
+        VStack(spacing: 6) {
+            ForEach(Suit.allCases, id: \.rawValue) { suit in
+                HStack(spacing: 3) {
+                    ForEach(1...13, id: \.self) { r in
+                        let c = Card(r, suit)
+                        Button { pick(selected == c ? nil : c) } label: {
+                            VStack(spacing: 0) {
+                                Text(c.rankText).font(.system(size: 12, weight: .semibold))
+                                Text(suit.symbol).font(.system(size: 11))
+                            }
+                            .foregroundStyle(suit.isRed ? Color.red : Color.primary)
+                            .frame(maxWidth: .infinity, minHeight: 34)
+                            .background(selected == c ? Color.accentColor.opacity(0.35) : Color.secondary.opacity(0.12),
+                                        in: RoundedRectangle(cornerRadius: 5))
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+        }
+        .padding(.vertical, 4)
+    }
+}

@@ -1,0 +1,28 @@
+{
+  "name": "RePhoto",
+  "identifier": "dk.thyxo.rephoto.source",
+  "subtitle": "Falsk Fotos-app, hvor kortet på billedet skifter",
+  "iconURL": "https://raw.githubusercontent.com/Thyxo/RePhoto/main/icons/icon-512.png",
+  "website": "https://github.com/Thyxo/RePhoto",
+  "apps": [
+    {
+      "name": "Fotos",
+      "bundleIdentifier": "dk.thyxo.rephoto",
+      "developerName": "Thyxo",
+      "subtitle": "RePhoto",
+      "localizedDescription": "Ligner iPhonens Fotos-app. Kortet på det foto, I lige har taget, bliver til det kort, tilskueren nævner, og kan skifte igen under tilskuerens finger. Kortet tastes hemmeligt med to tryk eller kommer via relæet.",
+      "iconURL": "https://raw.githubusercontent.com/Thyxo/RePhoto/main/icons/icon-512.png",
+      "tintColor": "0A84FF",
+      "category": "utilities",
+      "appPermissions": {
+        "entitlements": [],
+        "privacy": {
+          "NSPhotoLibraryUsageDescription": "Fotos viser billederne i dit bibliotek.",
+          "NSPhotoLibraryAddUsageDescription": "Fotos gemmer billeder i dit bibliotek."
+        }
+      },
+      "versions": []
+    }
+  ],
+  "news": []
+}
