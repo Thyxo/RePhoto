@@ -55,7 +55,6 @@ final class Compositor: @unchecked Sendable {
     private(set) var hands: [CardDetector.HandShape] = []
     private var mask: CIImage?
     private var maskBuilt = false
-    private let small: Bitmap
 
     struct Bitmap {
         var data: [UInt8]
@@ -74,7 +73,6 @@ final class Compositor: @unchecked Sendable {
         base = CIImage(cgImage: image)
         W = CGFloat(image.width)
         H = CGFloat(image.height)
-        small = Self.bitmap(image, maxPx: 900) ?? Bitmap(data: [0, 0, 0, 0], w: 1, h: 1)
         quad = Quad.centered(imageW: Double(image.width), imageH: Double(image.height))
         found = false
 
@@ -102,6 +100,9 @@ final class Compositor: @unchecked Sendable {
         quad = q
         found = true
         measureLight()
+        maskBuilt = false          // hudfarven måles uden for kortet, så masken laves igen
+        mask = nil
+        _ = fingerMask()
     }
 
     private func measureLight() {
@@ -142,7 +143,11 @@ final class Compositor: @unchecked Sendable {
     /// Tegn et CGImage ind i en RGBA8-bitmap (række 0 = øverst), højst maxPx på den lange led
     static func bitmap(_ image: CGImage, maxPx: Int) -> Bitmap? {
         let s = min(1, CGFloat(maxPx) / CGFloat(max(image.width, image.height)))
-        let w = max(1, Int((CGFloat(image.width) * s).rounded())), h = max(1, Int((CGFloat(image.height) * s).rounded()))
+        return bitmap(image, w: max(1, Int((CGFloat(image.width) * s).rounded())), h: max(1, Int((CGFloat(image.height) * s).rounded())))
+    }
+
+    /// Tegn et CGImage ind i en RGBA8-bitmap på præcis w × h (række 0 = øverst)
+    static func bitmap(_ image: CGImage, w: Int, h: Int) -> Bitmap? {
         var data = [UInt8](repeating: 0, count: w * h * 4)
         let ok = data.withUnsafeMutableBytes { buf -> Bool in
             guard let ctx = CGContext(data: buf.baseAddress, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4,
@@ -155,22 +160,46 @@ final class Compositor: @unchecked Sendable {
     }
 
     // MARK: Fingre
+    //
+    // Vision giver håndleddene. Omkring fingrene tegnes et bredt omrids; inden for det bevares kun de pixels, der har
+    // samme farve som hånden selv (målt på led, der ligger uden for kortet). Så bliver en finger foran kortet liggende,
+    // mens kortets eget mønster (fx gult/sort på en bagside) ikke forveksles med hud.
 
-    /// Ligner farverne langs et stykke finger hud? (YCbCr, bredt interval)
-    private func skinFraction(_ a: CGPoint, _ b: CGPoint) -> Double {
-        var hits = 0
-        let n = 7
-        for i in 0..<n {
-            let t = CGFloat(i) / CGFloat(n - 1)
-            // Vision: origo nederst til venstre
-            let x = a.x + (b.x - a.x) * t, y = 1 - (a.y + (b.y - a.y) * t)
-            let c = small.rgb(x, y) * 255
-            let cb = 128 - 0.168736 * c.x - 0.331264 * c.y + 0.5 * c.z
-            let cr = 128 + 0.5 * c.x - 0.418688 * c.y - 0.081312 * c.z
-            let lum = 0.299 * c.x + 0.587 * c.y + 0.114 * c.z
-            if cb >= 70 && cb <= 135 && cr >= 128 && cr <= 182 && lum > 25 { hits += 1 }
+    /// Hudfarven: gennemsnit omkring håndled uden for kortet (RGB 0…255), eller nil
+    private func referenceSkin(_ pix: Bitmap) -> SIMD3<Float>? {
+        let card = quad.expanded(0.12, w: Double(W), h: Double(H))
+        var sum = SIMD3<Float>(0, 0, 0)
+        var n: Float = 0
+        for hand in hands {
+            for p in hand.fingers.flatMap({ $0 }) + hand.thumb + hand.palm {
+                let x = Double(p.x), y = 1 - Double(p.y)        // Vision: origo nederst
+                if card.contains(P2(x, y)) { continue }
+                for dy in -1...1 {
+                    for dx in -1...1 {
+                        let c = pix.rgb(CGFloat(x) + CGFloat(dx) / CGFloat(pix.w), CGFloat(y) + CGFloat(dy) / CGFloat(pix.h)) * 255
+                        sum += c
+                        n += 1
+                    }
+                }
+            }
         }
-        return Double(hits) / Double(n)
+        return n >= 9 ? sum / n : nil
+    }
+
+    /// Har pixlen (RGB 0…255) hudens farve?
+    private static func isSkin(_ c: SIMD3<Float>, ref: SIMD3<Float>?) -> Bool {
+        let s = c.x + c.y + c.z
+        guard s > 30 else { return false }
+        if let ref {
+            let rs = ref.x + ref.y + ref.z
+            let dr = c.x / s - ref.x / rs, dg = c.y / s - ref.y / rs
+            let ratio = s / max(1, rs)
+            return (dr * dr + dg * dg).squareRoot() < 0.035 && ratio > 0.55 && ratio < 1.6
+        }
+        // ingen reference: bredt YCbCr-interval
+        let cb = 128 - 0.168736 * c.x - 0.331264 * c.y + 0.5 * c.z
+        let cr = 128 + 0.5 * c.x - 0.418688 * c.y - 0.081312 * c.z
+        return cb >= 77 && cb <= 127 && cr >= 133 && cr <= 173
     }
 
     /// Maske: hvid = kortet ses, sort = finger (fotoet bliver liggende ovenpå)
@@ -180,43 +209,64 @@ final class Compositor: @unchecked Sendable {
         guard !hands.isEmpty else { return nil }
         let f: CGFloat = 4
         let mw = max(1, Int(W / f)), mh = max(1, Int(H / f))
-        guard let ctx = CGContext(data: nil, width: mw, height: mh, bitsPerComponent: 8, bytesPerRow: 0,
-                                  space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue) else { return nil }
-        ctx.setFillColor(gray: 1, alpha: 1)
-        ctx.fill(CGRect(x: 0, y: 0, width: mw, height: mh))
-        ctx.setStrokeColor(gray: 0, alpha: 1)
-        ctx.setFillColor(gray: 0, alpha: 1)
-        ctx.setLineCap(.round)
-        ctx.setLineJoin(.round)
-        var drew = false
-        func m(_ p: CGPoint) -> CGPoint { CGPoint(x: p.x * CGFloat(mw), y: p.y * CGFloat(mh)) }   // CGContext: y op, som Vision
-        for hand in hands {
-            let wpx = hand.width * W / f
-            for (chain, scale) in hand.fingers.map({ ($0, CGFloat(1)) }) + [(hand.thumb, CGFloat(1.12))] where chain.count >= 2 {
-                ctx.setLineWidth(wpx * scale)
-                for i in 0..<(chain.count - 1) where skinFraction(chain[i], chain[i + 1]) >= 0.4 {
-                    ctx.move(to: m(chain[i]))
-                    ctx.addLine(to: m(chain[i + 1]))
+        guard mw >= 3, mh >= 3, let pix = Self.bitmap(baseCG, w: mw, h: mh) else { return nil }
+
+        // 1. bredt omrids om fingre og håndflade (hvid = måske finger)
+        var zone = [UInt8](repeating: 0, count: mw * mh)
+        let drewZone = zone.withUnsafeMutableBytes { buf -> Bool in
+            guard let ctx = CGContext(data: buf.baseAddress, width: mw, height: mh, bitsPerComponent: 8, bytesPerRow: mw,
+                                      space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue) else { return false }
+            ctx.setStrokeColor(gray: 1, alpha: 1)
+            ctx.setFillColor(gray: 1, alpha: 1)
+            ctx.setLineCap(.round)
+            ctx.setLineJoin(.round)
+            func m(_ p: CGPoint) -> CGPoint { CGPoint(x: p.x * CGFloat(mw), y: p.y * CGFloat(mh)) }   // CGContext: y op, som Vision
+            for hand in hands {
+                let wpx = hand.width * W / f
+                for (chain, scale) in hand.fingers.map({ ($0, CGFloat(1.5)) }) + [(hand.thumb, CGFloat(1.7))] where chain.count >= 2 {
+                    ctx.setLineWidth(wpx * scale)
+                    ctx.move(to: m(chain[0]))
+                    for p in chain.dropFirst() { ctx.addLine(to: m(p)) }
                     ctx.strokePath()
-                    drew = true
                 }
-            }
-            if hand.palm.count >= 4 {
-                let c = hand.palm.reduce(CGPoint.zero) { CGPoint(x: $0.x + $1.x / CGFloat(hand.palm.count), y: $0.y + $1.y / CGFloat(hand.palm.count)) }
-                if skinFraction(c, hand.palm[0]) >= 0.5 {
+                if hand.palm.count >= 4 {
                     ctx.move(to: m(hand.palm[0]))
                     for p in hand.palm.dropFirst() { ctx.addLine(to: m(p)) }
                     ctx.closePath()
                     ctx.fillPath()
-                    drew = true
                 }
             }
+            return true
         }
-        guard drew, let cg = ctx.makeImage() else { return nil }
+        guard drewZone else { return nil }
+
+        // 2. inden for omridset: pixels med hudens farve = finger
+        let ref = referenceSkin(pix)
+        var out = [UInt8](repeating: 255, count: mw * mh)
+        var any = false
+        for i in 0..<(mw * mh) where zone[i] > 127 {
+            let o = i * 4
+            let c = SIMD3(Float(pix.data[o]), Float(pix.data[o + 1]), Float(pix.data[o + 2]))
+            if Self.isSkin(c, ref: ref) { out[i] = 0; any = true }
+        }
+        guard any else { return nil }
+        // små huller lukkes (én pixel i maskens opløsning)
+        var closed = out
+        for y in 1..<(mh - 1) {
+            for x in 1..<(mw - 1) where out[y * mw + x] == 255 && zone[y * mw + x] > 127 {
+                var black = 0
+                for (dx, dy) in [(-1, 0), (1, 0), (0, -1), (0, 1)] where out[(y + dy) * mw + x + dx] == 0 { black += 1 }
+                if black >= 3 { closed[y * mw + x] = 0 }
+            }
+        }
+        guard let provider = CGDataProvider(data: Data(closed) as CFData),
+              let cg = CGImage(width: mw, height: mh, bitsPerComponent: 8, bitsPerPixel: 8, bytesPerRow: mw,
+                               space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.none.rawValue),
+                               provider: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent) else { return nil }
         let img = CIImage(cgImage: cg)
             .transformed(by: CGAffineTransform(scaleX: W / CGFloat(mw), y: H / CGFloat(mh)))
             .clampedToExtent()
-            .applyingGaussianBlur(sigma: 1.6)
+            .applyingGaussianBlur(sigma: 1.4)
             .cropped(to: base.extent)
         mask = img
         return img
