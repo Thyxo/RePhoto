@@ -19,6 +19,7 @@ Native Swift/SwiftUI-app, der installeres med **SideStore**. Den bygges i GitHub
 2. **Vælg kortet uset:** åbn "Fotos" (denne app), **hold fingeren ½ sek. på "Bibliotek"**. Kortlisten med alle 52 kort kommer frem. Tryk på kortet, og listen lukker. Øverst i listen ses fotoet med den fundne ramme (grøn) og "Klar – swipe over kortet", når kortet er tegnet.
 3. **Åbn billedet** (nederst til højre). Det viser det valgte kort (fake), også i miniaturen.
 4. **Swipe op eller ned hen over kortet** (start gerne over eller under kortet). Billedet står helt stille imens (ingen bladring, intet træk ned). Kortet forsvinder bag fingeren, og det ægte foto kommer frem; resten toner væk, når fingeren løftes. Starter fingeren på selve kortet, virker swipe i alle retninger. Vælg kortet igen i kortlisten for at gentage.
+   **Eller tryk på lyd ned** (med billedet fremme): kortet skifter med det samme, uden at røre skærmen. Lydstyrken ændrer sig ikke, og der vises ingen lydstyrke-boble. Slås fra i panelet (*Lyd ned = kortet skifter*).
 5. **Nulstil:** kortlisten → *Originalen (intet kort)*.
 
 **Vælg kortet før fotoet:** kortet huskes, også når appen lukkes, og lægges på det nyeste foto, så snart appen åbnes. Ved en fast forudsigelse (eller via relæet) kan kortet altså vælges, før fotoet tages. Når appen åbnes, er det allerede klar.

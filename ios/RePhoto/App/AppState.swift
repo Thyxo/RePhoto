@@ -54,6 +54,7 @@ final class AppState {
         started = true
         trick.setMode(s.reveal)
         if s.homeOnStart && home.ready { home.perform() }
+        if s.volumeDown { VolumeButton.shared.start() }
         if s.seed == 0 { s.seed = UInt64.random(in: 1...UInt64.max / 2) }
         ImageStore.shared.preloadSmall()
         if RealPhotos.shared.undetermined { _ = await RealPhotos.shared.requestAccess() }
@@ -65,6 +66,7 @@ final class AppState {
     func becameActive() async {
         guard started else { return }
         resumeRelay()
+        if s.volumeDown { VolumeButton.shared.start(); VolumeButton.shared.resume() } else { VolumeButton.shared.stop() }
         await reloadLibrary(force: false)
     }
 

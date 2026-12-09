@@ -81,6 +81,15 @@ final class ZoomPhotoUIView: UIScrollView, UIScrollViewDelegate {
     // MARK: Indhold
 
     /// Sæt billederne. `swipe`: hvad et swipe over kortet gør. Samme billeder igen ændrer intet.
+    private var volumeObserver: NSObjectProtocol?
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        if window != nil, volumeObserver == nil {
+            NotificationCenter.default.addObserver(self, selector: #selector(volumeReveal), name: VolumeButton.down, object: nil)
+            volumeObserver = NSObject()
+        }
+    }
+
     func set(base: CGImage?, aspect a: CGFloat, overlay: Overlay?, swipe m: SwipeKind = .none) {
         if baseView.image?.cgImage !== base { baseView.image = base.map { UIImage(cgImage: $0) } }
         if a != aspect { aspect = a; setNeedsLayout() }
@@ -289,6 +298,18 @@ final class ZoomPhotoUIView: UIScrollView, UIScrollViewDelegate {
         layer.opacity = to
         layer.add(a, forKey: "fade")
         CATransaction.commit()
+    }
+
+    /// Lyd ned: kortet skifter med det samme (som et færdigt swipe)
+    @objc func volumeReveal() {
+        guard armed, !finishing, !swiping, window != nil, !overlayView.isHidden else { return }
+        finishing = true
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        wipe.isHidden = true
+        fill.opacity = kind == .reveal ? 1 : 0
+        CATransaction.commit()
+        onRevealed()
     }
 
     /// Hvile: "reveal" = kortet skjult, "erase" = kortet helt synligt
