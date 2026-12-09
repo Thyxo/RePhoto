@@ -16,7 +16,7 @@ Native Swift/SwiftUI-app, der installeres med **SideStore**. Den bygges i GitHub
 
 ## Rutine trin for trin
 
-1. **Tag fotoet** med Kamera. Bed tilskueren holde kortet stille med **forsiden** mod kameraet (et talkort er bedst) og fingrene i kanten.
+1. **Tag fotoet** med Kamera. Bed tilskueren holde kortet stille med **forsiden** mod kameraet (et talkort er bedst) og tommelfingeren midt på en langside (ikke på hjørnet med tal og kulør).
 2. **Åbn Fotos** (denne app). Den finder selv det nyeste foto og kortet i det på under et sekund. En kort **vibration** betyder, at kortet er fundet (to korte = intet kort fundet, brug panelet).
 3. **Tast kortet** med to tryk i biblioteket (se nedenfor). Der åbnes intet billede, mens du taster. En lille vibration = registreret.
 4. **Tryk på det nyeste billede** (nederst til højre). Kortet er skiftet, også i miniaturen.
@@ -73,7 +73,7 @@ Kortet kan også komme via **relæet** (fx fra Fake Google, Noter+ eller en Genv
 
 - Godt, jævnt lys. Kortet skal fylde mindst ca. 5 % af billedet.
 - **Forsiden mod kameraet, helst et talkort** (meget hvidt papir = bedste resultat). En bagside virker også, men bedst med hvid kant.
-- Kortet holdes fladt og stille; fingrene i kanten.
+- Kortet holdes fladt og stille. **Bedste greb:** tommelfingeren midt på en langside, hvor papiret er hvidt, ikke på hjørnet med tal og kulør. Så rører fingeren intet gammelt tryk.
 - *Gem billedet med kortet* laver en kopi i kamerarullen. Kopien bliver aldrig selv "billedet med kortet".
 - Øv hele rutinen 3 gange i træk uden at genstarte appen.
 
