@@ -23,6 +23,15 @@
       },
       "versions": [
         {
+          "version": "1.8.0",
+          "buildVersion": "12",
+          "date": "2026-12-09T11:27:17Z",
+          "localizedDescription": "Build 12",
+          "downloadURL": "https://github.com/Thyxo/RePhoto/releases/download/v1.8.0-12/RePhoto.ipa",
+          "size": 20514313,
+          "minOSVersion": "18.0"
+        },
+        {
           "version": "1.7.1",
           "buildVersion": "11",
           "date": "2026-12-09T09:56:59Z",
@@ -102,21 +111,12 @@
           "downloadURL": "https://github.com/Thyxo/RePhoto/releases/download/v1.0.0-2/RePhoto.ipa",
           "size": 20340175,
           "minOSVersion": "18.0"
-        },
-        {
-          "version": "1.0.0",
-          "buildVersion": "1",
-          "date": "2026-12-08T22:38:02Z",
-          "localizedDescription": "Build 1",
-          "downloadURL": "https://github.com/Thyxo/RePhoto/releases/download/v1.0.0-1/RePhoto.ipa",
-          "size": 20338327,
-          "minOSVersion": "18.0"
         }
       ],
-      "version": "1.7.1",
-      "versionDate": "2026-12-09T09:56:59Z",
-      "downloadURL": "https://github.com/Thyxo/RePhoto/releases/download/v1.7.1-11/RePhoto.ipa",
-      "size": 20508520
+      "version": "1.8.0",
+      "versionDate": "2026-12-09T11:27:17Z",
+      "downloadURL": "https://github.com/Thyxo/RePhoto/releases/download/v1.8.0-12/RePhoto.ipa",
+      "size": 20514313
     }
   ],
   "news": []
