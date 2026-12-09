@@ -180,7 +180,6 @@ final class ZoomPhotoUIView: UIScrollView, UIScrollViewDelegate {
     }
 
     @objc private func singleTap(_ g: UITapGestureRecognizer) { onTap() }
-}
 
     // MARK: Swipe → kortet
 
