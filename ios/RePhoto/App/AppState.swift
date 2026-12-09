@@ -98,7 +98,9 @@ final class AppState {
         if s.source == "pinned", !s.pinnedID.isEmpty {
             k = assets.firstIndex { $0.localIdentifier == s.pinnedID }
         } else {
-            k = assets.isEmpty ? nil : 0
+            // det nyeste foto, men ikke en kopi appen selv har gemt
+            let copies = RealPhotos.copies
+            k = assets.firstIndex { !copies.contains($0.localIdentifier) }
         }
         guard let k else { trick.clear(); return }
         let asset = assets[k]

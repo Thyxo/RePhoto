@@ -31,8 +31,8 @@ struct SecretPanel: View {
                                 .font(.subheadline)
                             Text("Næste: \(trick.next?.label ?? "–")")
                                 .font(.subheadline).foregroundStyle(.secondary)
-                            if trick.hands > 0 {
-                                Text("\(trick.hands) hånd\(trick.hands == 1 ? "" : "er") fundet")
+                            if trick.ready {
+                                Text(trick.oldIsBack ? "Bagside: fingre findes på hudfarven" : (trick.fingerShare > 0.005 ? "Finger over kortet bevares" : "Ingen finger over kortet"))
                                     .font(.footnote).foregroundStyle(.secondary)
                             }
                             if !app.status.isEmpty { Text(app.status).font(.footnote).foregroundStyle(.secondary) }
@@ -44,7 +44,7 @@ struct SecretPanel: View {
                             trick.forgetManualQuad()
                             Task { await app.reloadLibrary(force: true); await forceReprepare() }
                         }
-                        Toggle("Vis fingre (sort = bevares)", isOn: $showFingers)
+                        Toggle("Vis fingre (rødt = bevares)", isOn: $showFingers)
                             .onChange(of: showFingers) { _, on in
                                 if on { Task { fingers = await trick.fingerPreview() } }
                             }
@@ -105,8 +105,8 @@ struct SecretPanel: View {
                     slider("Lys", $app.s.brightness, 0.6...1.4, pct: true)
                     slider("Sort-niveau", $app.s.blackLevel, 0...2.5, pct: true)
                     slider("Blødhed", $app.s.softness, 0...3, pct: true)
-                    slider("Korn", $app.s.grain, 0...0.08, pct: false)
-                    slider("Større end det gamle kort", $app.s.expand, 0...0.08, pct: false)
+                    slider("Korn", $app.s.noise, 0...2.5, pct: true)
+                    slider("Skarphed", $app.s.sharpen, 0...1.5, pct: true)
                     Toggle("Bevar fingre over kortet", isOn: $app.s.keepFingers)
                     Stepper("Drej kortet: \(app.s.turns * 90)°", value: $app.s.turns, in: 0...3)
                 } header: { Text("Realisme") } footer: {
@@ -194,8 +194,8 @@ struct SecretPanel: View {
         if a.itemCount != b.itemCount || a.realCount != b.realCount || a.source != b.source || a.pinnedID != b.pinnedID {
             Task { await app.reloadLibrary(force: true) }
         }
-        if a.brightness != b.brightness || a.blackLevel != b.blackLevel || a.softness != b.softness || a.grain != b.grain
-            || a.expand != b.expand || a.keepFingers != b.keepFingers || a.turns != b.turns {
+        if a.brightness != b.brightness || a.blackLevel != b.blackLevel || a.softness != b.softness || a.noise != b.noise
+            || a.sharpen != b.sharpen || a.keepFingers != b.keepFingers || a.turns != b.turns {
             app.trick.rerender(s: b)
         }
     }
@@ -259,10 +259,11 @@ struct TrickPreview: View {
                             .offset(x: o.rect.minX * w, y: o.rect.minY * h)
                     }
                     if let f = fingers {
-                        Image(decorative: f, scale: 1).resizable().frame(width: w, height: h)
-                            .blendMode(.multiply).opacity(0.8)
+                        // kortet rettet op: rødt = bevares fra fotoet, blåt = det gamle tryk
+                        Color.black.frame(width: w, height: h)
+                        Image(decorative: f, scale: 1).resizable().scaledToFit().frame(width: w, height: h)
                     }
-                    if showQuad, let q = t.quad {
+                    if showQuad, fingers == nil, let q = t.quad {
                         Path { p in
                             p.move(to: CGPoint(x: q.tl.x * w, y: q.tl.y * h))
                             p.addLine(to: CGPoint(x: q.tr.x * w, y: q.tr.y * h))

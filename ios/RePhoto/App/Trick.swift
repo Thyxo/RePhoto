@@ -21,10 +21,13 @@ final class Trick {
     var next: Card?
     /// Kortet der vises nu (nil = originalen)
     var overlay: Overlay?
-    var hands = 0
+    /// Næste kort, færdigt tegnet (ligger skjult ovenpå og kommer frem ved gnid)
+    private(set) var nextOverlay: Overlay?
+    /// Hvor meget af kortet fingre o.l. dækker (0…1), og om det gamle kort er en bagside
+    var fingerShare = 0.0
+    var oldIsBack = false
     var rev = 0                     // tælles op, når miniaturerne skal hentes igen
 
-    @ObservationIgnored private var nextOverlay: Overlay?
     @ObservationIgnored private var nextFor: Card?
     @ObservationIgnored private var comp: Compositor?
     @ObservationIgnored private var job = 0          // forberedelse af et foto
@@ -58,13 +61,14 @@ final class Trick {
         let manual = Self.savedQuad(asset.localIdentifier)
         let c = await Task.detached(priority: .userInitiated) { Compositor(image: img, manualQuad: manual) }.value
         guard myJob == job else { return }
-        base = img
+        base = c.baseCG
         aspect = CGFloat(img.width) / CGFloat(max(1, img.height))
         baseSmall = Compositor.compose(base: img, overlay: nil, maxPx: 220)
         baseBig = Compositor.compose(base: img, overlay: nil, maxPx: 640)
         comp = c
         quad = c.quad
-        hands = c.hands.count
+        fingerShare = c.fingerShare
+        oldIsBack = c.oldCardIsBack
         status = c.found ? .found : .guessed
         if s.haptics { UINotificationFeedbackGenerator().notificationOccurred(c.found ? .success : .warning) }
     }
@@ -159,11 +163,17 @@ final class Trick {
 
     func setQuad(_ q: Quad, s: Settings) {
         guard let comp, let id = assetID else { return }
-        comp.setQuad(q)
         quad = q
         status = .found
         Self.saveQuad(q, for: id)
-        rerender(s: s)
+        let myJob = job
+        Task {
+            await Task.detached(priority: .userInitiated) { comp.setQuad(q) }.value
+            guard myJob == job else { return }
+            fingerShare = comp.fingerShare
+            oldIsBack = comp.oldCardIsBack
+            rerender(s: s)
+        }
     }
 
     func forgetManualQuad() {

@@ -12,15 +12,15 @@ Native Swift/SwiftUI-app, der installeres med **SideStore**. Den bygges i GitHub
 2. Du tager et foto med **den rigtige Kamera-app**.
 3. Tilskueren nævner et kort, fx *hjerter konge*.
 4. Du åbner "Fotos" (denne app), taster kortet hemmeligt og viser billedet: tilskueren holder hjerter konge. Der kan zoomes ind på kortet.
-5. **Fase 2:** tilskueren nævner et nyt kort. Du taster det, og tilskueren gnider på kortet på skærmen. Under fingeren bliver det til det nye kort.
+5. **Fase 2:** tilskueren nævner et nyt kort. Du taster det, og tilskueren gnider på kortet på skærmen. Det nye kort glider frem under fingeren, og resten toner frem, når fingeren løftes.
 
 ## Rutine trin for trin
 
-1. **Tag fotoet** med Kamera. Bed tilskueren holde kortet stille og ikke dække for meget af det med fingrene (helst i kanten).
+1. **Tag fotoet** med Kamera. Bed tilskueren holde kortet stille med **forsiden** mod kameraet (et talkort er bedst) og fingrene i kanten.
 2. **Åbn Fotos** (denne app). Den finder selv det nyeste foto og kortet i det på under et sekund. En kort **vibration** betyder, at kortet er fundet (to korte = intet kort fundet, brug panelet).
 3. **Tast kortet** med to tryk i biblioteket (se nedenfor). Der åbnes intet billede, mens du taster. En lille vibration = registreret.
 4. **Tryk på det nyeste billede** (nederst til højre). Kortet er skiftet, også i miniaturen.
-5. **Fase 2 (valgfri):** tast næste kort med to tryk *i billedet* (det ligner, at du skjuler/viser knapperne). Lad tilskueren gnide på kortet, eller tryk på en lydstyrkeknap. Kortet skifter, mens fingeren dækker det.
+5. **Fase 2 (valgfri):** tast næste kort med to tryk *i billedet* (det ligner, at du skjuler/viser knapperne). Lad tilskueren gnide på kortet: det nye kort kommer frem under fingeren. Holder tilskueren fingeren stille på kortet, toner hele kortet frem. Eller tryk på en lydstyrkeknap (skifter på et øjeblik).
 6. **Nulstil:** hold fingeren 1 sek. på "Bibliotek". Originalen er tilbage.
 
 ### Hemmelig indtastning (to tryk)
@@ -61,18 +61,20 @@ Kortet kan også komme via **relæet** (fx fra Fake Google, Noter+ eller en Genv
 
 ## Sådan virker tricket
 
-- **Kortet findes** med Vision (rektangel-genkendelse). Firkanter med kortets format (63 × 88 mm), en fornuftig størrelse og hvid forside eller hvid kant vinder. Finder den forkert, justeres hjørnerne i panelet (gemmes pr. foto).
-- **Det nye kort** (Bicycle Standard, 537 × 750 px) lægges ind med **perspektiv** på de fire hjørner og gøres 2,5 % større, så det gamle kort er helt dækket.
-- **Lyset** måles på det gamle kort i 2 × 2 felter: de lyseste pixels er kortets hvide (forsiden eller den hvide kant på bagsiden). Det nye kort får samme lys, farvetone og skygge. Sort tryk løftes til fotoets sort-niveau.
-- **Skarphed:** let sløring efter kortets størrelse + lidt **korn**, så det ikke ser for skarpt ud.
-- **Fingre** over kortet findes med Vision (håndled) og hudfarve, og de bliver liggende ovenpå.
-- Kortet er et lille lag oven på fotoet. Det tager ca. 10–40 ms at lave et nyt, og næste kort laves på forhånd, så **skiftet sker på et øjeblik**.
+- **Kortet findes** med Vision (rektangel-genkendelse): kortets format (63 × 88 mm), en fornuftig størrelse og hvidt papir vinder. Derefter findes **kanterne præcist** (den skarpeste overgang langs hver kant). Finder den forkert, justeres hjørnerne i panelet (gemmes pr. foto).
+- **Kun trykket skiftes.** Det gamle korts hvide papir viser præcis, hvordan lyset falder (farvetone, skygger, blank flade). Det måles og glattes ud under trykket ("skygge-kortet"). Det nye kort tegnes som skygge-kortet × det nye tryk. Hvor det gamle kort var hvidt, bliver **fotoets egen støj** liggende, så papiret er pixel for pixel det samme.
+- **Farverne** måles på det gamle tryk: det røde og det sorte, som kameraet så dem. Det nye korts rød og sort får samme farve.
+- **Skarphed** måles på kanterne af det gamle tryk, og det nye kort sløres lige så meget + kameraets skarphedsfilter og korn.
+- **Fingre og andet over kortet:** alt der ikke er papir eller tryk, og som hænger sammen med kortets kant, bliver liggende (fingre, skygger, baggrund ved hjørnerne). Er det gamle kort en bagside, findes fingre på hudfarven.
+- Kortet er et lille lag oven på fotoet. Næste kort laves på forhånd, så **skiftet sker på et øjeblik**.
+- Prøv selv uden iPhone: `scripts/cardswap-demo.py foto.jpg "x,y x,y x,y x,y" KS ud.jpg` (kræver swiftc).
 
 ## Tips til et godt resultat
 
 - Godt, jævnt lys. Kortet skal fylde mindst ca. 5 % af billedet.
-- Kortet holdes så fladt og stille som muligt; fingrene i kanten.
-- Det gamle kort må gerne være et hvilket som helst kort eller bagsiden. Bicycle-bagsider med hvid kant giver den bedste lysmåling.
+- **Forsiden mod kameraet, helst et talkort** (meget hvidt papir = bedste resultat). En bagside virker også, men bedst med hvid kant.
+- Kortet holdes fladt og stille; fingrene i kanten.
+- *Gem billedet med kortet* laver en kopi i kamerarullen. Kopien bliver aldrig selv "billedet med kortet".
 - Øv hele rutinen 3 gange i træk uden at genstarte appen.
 
 ## Installér (SideStore)
@@ -89,12 +91,13 @@ Kortet kan også komme via **relæet** (fx fra Fake Google, Noter+ eller en Genv
 | Fil | Indhold |
 |---|---|
 | `ios/project.yml` | XcodeGen (iOS 18+, `dk.thyxo.rephoto`, navn "Fotos") |
-| `ios/RePhoto/Model/` | Kort-parser, zoner, hjørner, lys, indstillinger. Ren Swift |
-| `ios/RePhoto/Compositor/` | Vision (kort, hænder) og Core Image (det nye kort) |
+| `ios/RePhoto/Model/` | Kort-parser, zoner, hjørner, **kortskiftet** (`CardSwap`), indstillinger. Ren Swift |
+| `ios/RePhoto/Compositor/` | Vision (finder kortet) og billeder ↔ pixels |
 | `ios/RePhoto/App/` | App-tilstand, billedet med kortet, lydstyrkeknap |
-| `ios/RePhoto/Views/` | Bibliotek, fremviser med zoom og gnid, panel, hjørne-editor |
+| `ios/RePhoto/Views/` | Bibliotek, fremviser (UIKit-sider med zoom og gnid), panel, hjørne-editor |
 | `ios/RePhoto/Resources/Cards/` | Kortbillederne (`scripts/import-cards.py`) |
-| `ios/Tests/main.swift` | Test af parser, zoner, hjørner og lys (kører i CI) |
+| `ios/Tests/main.swift` | Test af parser, zoner, hjørner og kortskiftet (kører i CI) |
+| `ios/Tests/Demo/` + `scripts/cardswap-demo.py` | Kortskiftet på et rigtigt foto |
 
 Lokalt på en Mac: `brew install xcodegen && cd ios && xcodegen && open RePhoto.xcodeproj`.
 Test uden Xcode: `swiftc ios/RePhoto/Model/*.swift ios/Tests/main.swift -o /tmp/t && /tmp/t`.

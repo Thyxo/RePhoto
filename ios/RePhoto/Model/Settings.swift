@@ -27,9 +27,9 @@ struct Settings: Codable, Equatable {
     var brightness = 1.0          // lys på det nye kort (gange det målte)
     var blackLevel = 1.0          // hvor meget sort tryk løftes (gange det målte)
     var softness = 1.0            // sløring (gange det beregnede)
-    var grain = 0.02              // korn
-    var expand = 0.025            // kortet gøres så meget større end det fundne (dækker det gamle kort helt)
-    var keepFingers = true        // fingre over kortet bevares (håndgenkendelse)
+    var noise = 1.0               // korn (gange fotoets egen støj)
+    var sharpen = 0.5             // som kameraets skarphedsfilter
+    var keepFingers = true        // fingre og andet over kortet bevares
     var turns = 0                 // ekstra kvarte omgange
 
     // Relæ

@@ -73,9 +73,12 @@ final class RealPhotos {
         return UIGraphicsImageRenderer(size: img.size, format: f).image { _ in img.draw(at: .zero) }.cgImage
     }
 
-    /// Gem et billede som et nyt foto med samme dato og sted som originalen (så det ligger ved siden af den)
+    /// Gem et billede som et nyt foto med samme dato og sted som originalen (så det ligger ved siden af den).
+    /// Kopien huskes, så den aldrig selv bliver "billedet med kortet".
     func saveCopy(_ image: CGImage, like original: PHAsset?) async -> Bool {
         guard let data = UIImage(cgImage: image).jpegData(compressionQuality: 0.93) else { return false }
+        final class Box: @unchecked Sendable { var id: String? }
+        let box = Box()
         do {
             try await PHPhotoLibrary.shared().performChanges {
                 let r = PHAssetCreationRequest.forAsset()
@@ -84,10 +87,18 @@ final class RealPhotos {
                     r.creationDate = o.creationDate
                     r.location = o.location
                 }
+                box.id = r.placeholderForCreatedAsset?.localIdentifier
             }
+            if let id = box.id { Self.copies.insert(id) }
             return true
         } catch {
             return false
         }
+    }
+
+    /// Kopier gemt fra appen (springes over, når det nyeste foto vælges)
+    static var copies: Set<String> {
+        get { Set(UserDefaults.standard.stringArray(forKey: "rephoto.copies") ?? []) }
+        set { UserDefaults.standard.set(Array(newValue.suffix(200)), forKey: "rephoto.copies") }
     }
 }

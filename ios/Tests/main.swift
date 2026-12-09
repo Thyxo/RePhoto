@@ -52,25 +52,64 @@ check(screen.cardScore(w: W, h: H, confidence: 1) < 0.1, "hele billedet er ikke 
 let c = Quad.centered(imageW: W, imageH: H)
 check(abs(c.aspect(w: W, h: H) - 0.716) < 0.01 && c.sides(w: W, h: H).height > c.sides(w: W, h: H).width, "standardkort i midten står på højkant")
 
-// 4. Lyset
+// 4. Kortskiftet (CardSwap) på et kunstigt foto
 do {
-    // kort med hvid kant (0,8 til venstre, 0,6 til højre) og mørkt mønster i midten
-    let w = 40, h = 56
-    var px = [Float](repeating: 0, count: w * h * 3)
-    for y in 0..<h {
-        for x in 0..<w {
-            let border = x < 4 || y < 4 || x >= w - 4 || y >= h - 4
-            let white: Float = x < w / 2 ? 0.8 : 0.6
-            let v: Float = border ? white : 0.15
-            let o = (y * w + x) * 3
-            px[o] = v; px[o + 1] = v * 0.95; px[o + 2] = v * 0.9
+    // perspektiv frem og tilbage
+    let sq = [P2(0, 0), P2(1, 0), P2(1, 1), P2(0, 1)]
+    let qd = [P2(10, 20), P2(110, 25), P2(105, 160), P2(12, 150)]
+    let hm = Homography.map(sq, qd)!
+    check((hm.apply(P2(1, 1)) - qd[2]).length < 1e-6, "perspektiv rammer hjørnet")
+    check((hm.inverse!.apply(hm.apply(P2(0.3, 0.7))) - P2(0.3, 0.7)).length < 1e-6, "perspektiv frem og tilbage")
+
+    // mørk baggrund, hvidt kort (lyst til venstre, mørkere til højre), rød rude i midten,
+    // en "finger" (hudfarvet) der dækker kortets nederste højre hjørne
+    let W = 400, H = 500
+    var img = RGBA8(w: W, h: H)
+    let (x0, y0, cw, ch) = (100, 80, 215, 300)   // kortet: 215 × 300 ≈ 0,716
+    for y in 0..<H {
+        for x in 0..<W {
+            var c: (Int, Int, Int) = (40, 35, 30)
+            let inCard = x >= x0 && x < x0 + cw && y >= y0 && y < y0 + ch
+            if inCard {
+                let shade = 235 - (x - x0) * 50 / cw
+                c = (shade, shade, shade - 10)
+                let dx = abs(x - (x0 + cw / 2)), dy = abs(y - (y0 + ch / 2))
+                if dx * 3 / 2 + dy < 40 { c = (200, 30, 40) }
+            }
+            let fx = x - (x0 + cw), fy = y - (y0 + ch)
+            if fx * fx + fy * fy < 60 * 60 { c = (215, 160, 135) }
+            let o = (y * W + x) * 4
+            img.px[o] = UInt8(c.0); img.px[o + 1] = UInt8(c.1); img.px[o + 2] = UInt8(c.2); img.px[o + 3] = 255
         }
     }
-    let e = Lighting.estimate(rgb: px, w: w, h: h)
-    check(abs(e.white[0].x - 0.8) < 0.02 && abs(e.white[1].x - 0.6) < 0.02, "hvid måles pr. felt (\(e.white[0].x), \(e.white[1].x))")
-    check(e.white[0].z < e.white[0].x, "farvetonen bevares (varmt lys)")
-    check(e.black > 0.05 && e.black < 0.15, "sort-niveau (\(e.black))")
-    check(abs(Lighting.linear(1) - 1) < 0.0001 && abs(Lighting.linear(0.5) - 0.214) < 0.001, "sRGB → lineær")
+    // hjørnerne lidt skævt, som Vision kunne finde dem
+    let guess = [P2(104, 86), P2(311, 78), P2(318, 377), P2(98, 384)]
+    let sw = CardSwap(image: img, quad: guess)!
+    let truth = [P2(100, 80), P2(315, 80), P2(315, 380), P2(100, 380)]
+    let err = zip(sw.quad, truth).map { ($0 - $1).length }.max()!
+    check(sw.refined && err < 2, "kanterne findes præcist (fejl \(err) px)")
+    check(sw.whiteFraction > 0.6, "det gamle kort er en forside (\(sw.whiteFraction))")
+    check(sw.fingerPixels > 500, "fingeren over hjørnet findes (\(sw.fingerPixels) px)")
+    check(sw.redInk != nil, "det røde tryk måles")
+    // nyt kort: hvidt med en sort firkant midt på
+    var art = RGBA8(w: 179, h: 250)
+    for y in 0..<250 { for x in 0..<179 {
+        let o = (y * 179 + x) * 4
+        let black = abs(x - 89) < 30 && abs(y - 125) < 30
+        let v: UInt8 = black ? 26 : 255
+        art.px[o] = v; art.px[o + 1] = v; art.px[o + 2] = v; art.px[o + 3] = 255
+    }}
+    let o = sw.render(art: art)
+    func at(_ x: Int, _ y: Int) -> (r: Int, a: Int) {
+        let i = ((y - sw.box.y) * o.w + x - sw.box.x) * 4
+        return (Int(o.px[i]), Int(o.px[i + 3]))
+    }
+    let mid = at(x0 + cw / 2, y0 + ch / 2)
+    check(mid.a > 240 && mid.r < 80, "midten bliver det nye korts sorte (\(mid))")
+    let side = at(x0 + 30, y0 + ch / 2)
+    check(side.a > 240 && abs(side.r - 230) < 12, "papiret beholder lyset (\(side.r))")
+    let finger = at(x0 + cw - 15, y0 + ch - 15)
+    check(finger.a < 20, "fingeren bliver liggende (alfa \(finger.a))")
 }
 
 // 5. Blandingen

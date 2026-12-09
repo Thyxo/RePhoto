@@ -31,10 +31,10 @@ struct ViewerView: View {
                 Color.black.opacity(bgOpacity * (1 - progress * 0.95))
 
                 if hero == nil && !closing {
-                    pager
+                    PhotoPager(app: app, index: $current, onTap: tapped,
+                               onDrag: { t in dragChanged(t) }, onDragEnd: { t, p in dragEnded(t, p, size) })
                         .scaleEffect(1 - progress * 0.3)
                         .offset(drag)
-                        .simultaneousGesture(dismissDrag(size), including: app.viewerZoomed ? .subviews : .all)
                 }
 
                 if app.s.practice && app.viewingTrick && app.s.viewerInput && hero == nil && !closing {
@@ -60,7 +60,10 @@ struct ViewerView: View {
                 app.viewerZoomed = false
                 VolumeButtons.shared.stop()
             }
-            .onChange(of: current) { _, _ in trackTrick() }
+            .onChange(of: current) { _, v in
+                trackTrick()
+                if let v, hero == nil, !closing { app.heroHidden = v }
+            }
             .onChange(of: app.s.changeVolume) { _, _ in trackTrick() }
         }
         .ignoresSafeArea()
@@ -84,42 +87,16 @@ struct ViewerView: View {
         app.viewerTap(p)
     }
 
-    // MARK: Sider
+    // MARK: Træk ned for at lukke
 
-    private var pager: some View {
-        ScrollViewReader { proxy in
-            ScrollView(.horizontal) {
-                LazyHStack(spacing: 0) {
-                    ForEach(0..<app.tiles.count, id: \.self) { i in
-                        ViewerPage(index: i, onTap: tapped)
-                            .containerRelativeFrame([.horizontal, .vertical])
-                            .id(i)
-                    }
-                }
-                .scrollTargetLayout()
-            }
-            .scrollTargetBehavior(.paging)
-            .scrollDisabled(app.viewerZoomed)
-            .scrollPosition(id: $current)
-            .scrollIndicators(.hidden)
-            .onAppear { proxy.scrollTo(current ?? start) }
-            .onChange(of: current) { _, v in if let v { app.heroHidden = v } }
-        }
+    private func dragChanged(_ t: CGSize) {
+        drag = CGSize(width: t.width, height: max(-40, t.height))
     }
 
-    private func dismissDrag(_ size: CGSize) -> some Gesture {
-        DragGesture(minimumDistance: 12)
-            .onChanged { v in
-                if app.viewerZoomed { return }
-                if drag != .zero || (v.translation.height > 0 && abs(v.translation.height) > abs(v.translation.width) * 1.2) {
-                    drag = v.translation
-                }
-            }
-            .onEnded { v in
-                guard drag != .zero else { return }
-                if drag.height > 90 || (v.predictedEndTranslation.height > 350 && drag.height > 25) { close(size) }
-                else { withAnimation(.spring(duration: 0.3)) { drag = .zero } }
-            }
+    private func dragEnded(_ t: CGSize, _ predicted: CGSize, _ size: CGSize) {
+        guard drag != .zero else { return }
+        if t.height > 90 || (predicted.height > 350 && t.height > 25) { close(size) }
+        else { withAnimation(.spring(duration: 0.3)) { drag = .zero } }
     }
 
     // MARK: Zoom ind/ud
@@ -309,35 +286,6 @@ private struct Thumb: View {
             if ImageStore.shared.small(src) == nil {
                 img = await withCheckedContinuation { c in ImageStore.shared.load(src, big: false) { c.resume(returning: $0) } }
             }
-        }
-    }
-}
-
-struct ViewerPage: View {
-    @Environment(AppState.self) private var app
-    let index: Int
-    var onTap: (CGPoint) -> Void = { _ in }
-    @State private var full: CGImage?
-
-    var body: some View {
-        let src = index < app.tiles.count ? app.tiles[index].src : 0
-        let trick = app.trick
-        Group {
-            if let ts = trick.src, ts == src, let base = trick.base {
-                // billedet med kortet: fotoet + kortet som lag ovenpå
-                ZoomPhoto(image: base, aspect: trick.aspect, overlay: trick.overlay, quad: trick.quad,
-                          onTap: onTap, onRub: { app.rubbed() }, onZoom: { app.viewerZoomed = $0 })
-            } else {
-                ZoomPhoto(image: full ?? ImageStore.shared.big(src) ?? ImageStore.shared.small(src),
-                          aspect: ImageStore.shared.aspect(src),
-                          onTap: onTap, onZoom: { app.viewerZoomed = $0 })
-            }
-        }
-        .task(id: src) {
-            full = nil
-            if trick.src == src && trick.base != nil { return }
-            let px = UIScreen.main.bounds.height * UIScreen.main.scale
-            full = await ImageStore.shared.full(src, screenPx: px)
         }
     }
 }
