@@ -57,6 +57,7 @@ final class CardSwap: @unchecked Sendable {
     private var orig: [Float]          // lineær RGB
     private var shade: [Float]         // S: det hvide kort (lineær RGB)
     private var white: [Float]         // 1 = her var det gamle kort hvidt (støjen genbruges)
+    private var donor: [Int32] = []    // hvor der ikke var hvidt: papir-pixel hvis korn lånes (-1 = ingen)
     private var keep: [Float]          // 1 = behold originalen (finger, baggrund)
     private var ramp: [Float]          // 0 ved kortets kant → 1 lidt inde
     private var inCard: [Bool]
@@ -315,8 +316,14 @@ final class CardSwap: @unchecked Sendable {
         _ = findWhite(strict: false)
         let cover = whiteFraction < 0.35
         if cover { _ = findWhite(strict: true) }
-        // skræl 2 pixels af (kanter af trykket er halvt hvide)
+        // Papir tæt på trykket regnes ikke med: kameraets skarphedsfilter laver en lys kant (op til ≈ 1,5 % af
+        // kortet) rundt om trykket. Bliver den liggende, ses det gamle tryk som lyse "spøgelseslinjer".
+        var printMask = [Bool](repeating: false, count: n)
+        for i in 0..<n where inCard[i] && dist[i] > b1 && !raw[i] { printMask[i] = true }
+        let halo = Self.dilate(printMask, rw, rh, max(4, Int(Float(cw) * 0.015)))
         var wm = raw
+        for i in 0..<n where halo[i] { wm[i] = false }
+        // skræl 2 pixels af (kortets kant og fingre er halvt hvide)
         for _ in 0..<2 {
             var e = wm
             for y in 1..<(rh - 1) {
@@ -354,6 +361,30 @@ final class CardSwap: @unchecked Sendable {
             }
         }
         white = wf
+
+        // 4b) Hvor det gamle tryk sad, mangler papirets korn. Det lånes fra hvidt papir et stykke væk (samme
+        //     forskydning for naboer, så kornets eget mønster fra kameraet og JPEG følger med). Ny, tilfældig
+        //     støj ville være for glat og vise det gamle tryk som et "spøgelse".
+        var offs: [(Int, Int)] = []
+        for (k, r) in [0.11, 0.17, 0.25, 0.34, 0.46, 0.6].enumerated() {
+            for j in 0..<12 {
+                let ang = Double(j) * Double.pi / 6 + Double(k) * 0.4
+                offs.append((Int((cos(ang) * r * Double(cw)).rounded()), Int((sin(ang) * r * Double(cw)).rounded())))
+            }
+        }
+        donor = [Int32](repeating: -1, count: n)
+        for y in 0..<rh {
+            for x in 0..<rw {
+                let i = y * rw + x
+                guard inCard[i], !wm[i] else { continue }
+                for (dx, dy) in offs {
+                    let xx = x + dx, yy = y + dy
+                    guard xx >= 0, yy >= 0, xx < rw, yy < rh else { continue }
+                    let j = yy * rw + xx
+                    if wm[j] && dist[j] > b1 { donor[i] = Int32(j); break }
+                }
+            }
+        }
 
         // 5) støj: spredning af (original − S) på det hvide
         var s = SIMD3<Float>(0, 0, 0), ss = SIMD3<Float>(0, 0, 0), k: Float = 0
@@ -632,7 +663,9 @@ final class CardSwap: @unchecked Sendable {
             guard alpha > 0.001 else { continue }
             let pr = a[i * 3], pg = a[i * 3 + 1], pb = a[i * 3 + 2]
             let al = max(k, 0.2126 * pr + 0.7152 * pg + 0.0722 * pb)
-            let ns = max(0.6, al.squareRoot()) * p.noise
+            // kornet følger lyset (fotonstøj): svagt i sort tryk, fuldt på hvidt papir
+            let ns = max(0.1, al.squareRoot()) * p.noise
+            let d = Int(donor[i])
             // hvor rød tegningen er (0 = sort/hvid/andre farver, 1 = kortets rød)
             let redT = max(0, min(1, (pr - max(pg, pb)) / redSpan))
             for c in 0..<3 {
@@ -644,9 +677,9 @@ final class CardSwap: @unchecked Sendable {
                 let u1 = Float(seed >> 8) / 16_777_216
                 seed = seed &* 1_664_525 &+ 1_013_904_223
                 let u2 = Float(seed >> 8) / 16_777_216
-                let synth = (u1 + u2 - 1) * 2.449 * noiseSigma[c]
                 let w = white[i]
-                out[i * 4 + c] = v + (res * w + synth * (1 - w)) * ns
+                let lent = d >= 0 ? orig[d * 3 + c] - shade[d * 3 + c] : (u1 + u2 - 1) * 2.449 * noiseSigma[c] * 1.6
+                out[i * 4 + c] = v + (res * w + lent * (1 - w)) * ns
             }
             out[i * 4 + 3] = alpha
         }

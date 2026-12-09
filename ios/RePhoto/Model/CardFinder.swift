@@ -5,6 +5,7 @@
 import Foundation
 
 enum CardFinder {
+    nonisolated(unsafe) static var debug = false
     /// Lille gråtone-udgave af fotoet (hurtigt at arbejde på)
     struct Small {
         let w: Int, h: Int
@@ -47,10 +48,21 @@ enum CardFinder {
         let top = sortedL[Int(Double(n - 1) * 0.995)]
         var levels = [0.99, 0.97, 0.94, 0.9, 0.85, 0.78, 0.7, 0.6].map { sortedL[Int(Double(n - 1) * $0)] * 0.97 }
         levels += [0.85, 0.75, 0.65, 0.55].map { top * $0 }
-        for t in levels {
+        // kanter (stejl lysforskel) skiller kortet fra en lys baggrund (hvid reol, væg), også når den er lige så lys
+        var edge = [Bool](repeating: false, count: n)
+        for y in 1..<(s.h - 1) {
+            for x in 1..<(s.w - 1) {
+                let i = y * s.w + x
+                let gx = s.L[i + 1] - s.L[i - 1], gy = s.L[i + s.w] - s.L[i - s.w]
+                if gx * gx + gy * gy > 0.05 * 0.05 { edge[i] = true }
+            }
+        }
+        // begge dele prøves: med kant-skel (kort mod lys baggrund) og uden (billedkort, hvis tynde hvide kant
+        // ellers brydes)
+        for (t, cut) in levels.flatMap({ t in [(t, true), (t, false)] }) {
             guard t > 0.2 else { continue }
             var mask = [Bool](repeating: false, count: n)
-            for i in 0..<n where s.L[i] > t && s.S[i] < 0.3 { mask[i] = true }
+            for i in 0..<n where s.L[i] > t && s.S[i] < 0.3 && !(cut && edge[i]) { mask[i] = true }
             var label = [Int32](repeating: -1, count: n)
             var next: Int32 = 0
             for s0 in 0..<n where mask[s0] && label[s0] < 0 {
@@ -69,18 +81,21 @@ enum CardFinder {
                 }
                 next += 1
                 // for lille (under 0,4 % af billedet) eller rører kanten (væg, loft)
+                if debug && pix.count > n / 250 { print("komp", t, cut, pix.count, touches) }
                 guard pix.count > n / 250, !touches else { continue }
                 guard let r = minAreaRect(pix.map { P2(Double($0 % s.w) + 0.5, Double($0 / s.w) + 0.5) }) else { continue }
                 let rectArea = (r[1] - r[0]).length * (r[3] - r[0]).length
                 let a = (r[1] - r[0]).length, b = (r[3] - r[0]).length
                 let aspect = min(a, b) / max(a, b)
+                if debug { print("  aspect", aspect, "fill", Double(filledArea(pix, s.w, s.h)) / rectArea, r.map { "\(Int($0.x)),\(Int($0.y))" }) }
                 guard aspect > 0.55, aspect < 0.88, rectArea > 0 else { continue }
-                // fyld: hullerne (pips, billedet) tæller med; et kort med en finger i hjørnet ≈ 0,85–0,95
+                // fyld: hullerne (pips, billedet) tæller med; et kort med en finger i hjørnet ≈ 0,85–0,95, men et billedkort
+                // med en finger over kanten har åbne huller (≈ 0,55)
                 let fill = Double(filledArea(pix, s.w, s.h)) / rectArea
-                guard fill > 0.7 else { continue }
+                guard fill > 0.5 else { continue }
                 let q = r.map { P2(($0.x) * s.scale, ($0.y) * s.scale) }
                 guard let card = cardOrder(q) else { continue }
-                let sc = score(s, quad: card) * min(1, fill / 0.9)
+                let sc = score(s, quad: card) * min(1, 0.4 + fill * 0.7)
                 found.append((card, sc))
             }
         }
@@ -96,7 +111,7 @@ enum CardFinder {
             let ac = center(a.quad)
             if out.contains(where: { (center($0.quad) - ac).length < 0.1 * side($0.quad) && abs(side($0.quad) - side(a.quad)) < 0.15 * side(a.quad) }) { continue }
             let inside = all.enumerated().contains { j, b in
-                j != k && b.score > 0.35 * a.score && area(b.quad) > 1.3 * area(a.quad) && contains(b.quad, a.quad, slack: 0.06)
+                j != k && b.score > 0.9 * a.score && area(b.quad) > 1.3 * area(a.quad) && contains(b.quad, a.quad, slack: 0.06)
             }
             if !inside { out.append(a) }
         }

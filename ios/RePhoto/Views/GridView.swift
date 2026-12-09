@@ -569,7 +569,7 @@ struct LibraryGrid: UIViewRepresentable {
         }
         if g.trickRev != app.trick.rev {
             g.trickRev = app.trick.rev
-            if let src = app.trick.src { g.invalidate(src: src) }
+            for src in app.trick.staleSrcs { g.invalidate(src: src) }
         }
     }
 }

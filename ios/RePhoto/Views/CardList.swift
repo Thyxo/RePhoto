@@ -75,7 +75,8 @@ struct CardList: View {
         case .guessed: return "Kortet blev ikke fundet – justér i panelet"
         case .found:
             if t.current == nil { return "Kortet er fundet" }
-            return t.shown ? "Klar" : "Tegner kortet …"
+            if !t.shown { return "Tegner kortet …" }
+            return t.waitingForSwipe ? "Klar – swipe på kortet" : "Klar"
         }
     }
 }

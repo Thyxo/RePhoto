@@ -1,9 +1,33 @@
 // Billedet med kortet: hvilket foto det er, hvor kortet sidder, og hvilket kort der vises.
 // Kortet huskes (også når appen lukkes) og lægges på det nyeste foto, så snart det er analyseret: vælges kortet,
 // før fotoet tages, er det skiftet, når appen åbnes. Det nye kort er et lille lag oven på fotoet (Compositor).
+//
+// Det, gitteret og fremviseren viser, er `view`: et færdigt sæt (foto + kort), der skiftes på én gang, så et nyt
+// foto aldrig vises med det gamle fotos kort. Står fremviseren på billedet, ændres det synlige ikke, før man går
+// væk fra det (`setViewing`). Med swipe-afsløring viser billedet originalen, til man swiper på kortet.
 import Photos
 import SwiftUI
 import UIKit
+
+/// Det der vises: fotoet og (måske) kortet ovenpå
+struct TrickView {
+    var src: Int32
+    var assetID: String
+    var base: CGImage
+    var aspect: CGFloat
+    var overlay: Overlay?
+    var card: Card?
+    /// kortet ligger klar, men skjult, til man swiper på det
+    var masked: Bool
+    var small: CGImage?
+    var big: CGImage?
+
+    /// Det man ser på siden med `src` (tom = fotoet som det er)
+    func visible(_ s: Int32) -> String {
+        guard s == src, overlay != nil, !masked else { return "" }
+        return assetID + "|" + (card?.code ?? "?")
+    }
+}
 
 @MainActor @Observable
 final class Trick {
@@ -26,56 +50,96 @@ final class Trick {
     private(set) var overlayCard: Card?
     /// Det valgte kort er tegnet på fotoet
     var shown: Bool { current != nil && overlay != nil && overlayCard == current }
+    /// Kortet er swipet frem (nulstilles ved nyt foto, nyt kort og panik)
+    private(set) var revealed = false
+    /// Afsløring: swipe på kortet (true) eller kortet vises med det samme
+    private(set) var swipe = true
     /// Hvor meget af kortet fingre o.l. dækker (0…1), og om det gamle kort er en bagside
     var fingerShare = 0.0
     var oldIsBack = false
     var rev = 0                     // tælles op, når miniaturerne skal hentes igen
+
+    /// Det gitteret og fremviseren viser
+    private(set) var view: TrickView?
+    /// Felter hvis miniature er skiftet (gitteret henter dem igen)
+    @ObservationIgnored private(set) var staleSrcs: [Int32] = []
+    /// src på siden fremviseren står på (nil = fremviseren er lukket)
+    @ObservationIgnored private var viewing: Int32?
+    /// Venter på, at fremviseren går væk fra billedet
+    @ObservationIgnored private var pending = false
 
     @ObservationIgnored private var comp: Compositor?
     @ObservationIgnored private var job = 0          // forberedelse af et foto
     @ObservationIgnored private var renderJob = 0    // tegning af det viste kort
     @ObservationIgnored private var baseSmall: CGImage?
     @ObservationIgnored private var baseBig: CGImage?
+    /// Fotoet der analyseres lige nu, og dets plads
+    @ObservationIgnored private(set) var loadingID: String?
+    @ObservationIgnored private var loadingSrc: Int32 = 0
 
     var ready: Bool { comp != nil && (status == .found || status == .guessed) }
+    /// Kortet ligger klar og venter på swipe
+    var waitingForSwipe: Bool { swipe && shown && !revealed }
 
     // MARK: Forbered
 
     func prepare(asset: PHAsset, src: Int32, s: Settings) async {
         job += 1
+        renderJob += 1
         let myJob = job
-        assetID = asset.localIdentifier
-        self.src = src
         status = .loading
-        overlay = nil
         comp = nil
-        quad = nil
-        TrickThumbs.shared.set(src: nil, small: nil, big: nil)
-        rev += 1
+        loadingID = asset.localIdentifier
+        loadingSrc = src
 
         guard let img = await RealPhotos.shared.image(asset, px: 3000, quality: true, fit: true) else {
-            if myJob == job { status = .failed }
+            if myJob == job { status = .failed; loadingID = nil }
             return
         }
         let manual = Self.savedQuad(asset.localIdentifier)
-        let c = await Task.detached(priority: .userInitiated) { Compositor(image: img, manualQuad: manual) }.value
+        // fotoet analyseres og det valgte kort tegnes i ét stræk: intet vises, før begge dele er klar
+        let code = current?.code
+        let (c, o) = await Task.detached(priority: .userInitiated) { () -> (Compositor, Overlay?) in
+            let c = Compositor(image: img, manualQuad: manual)
+            return (c, code.flatMap { c.overlay($0, s: s) })
+        }.value
         guard myJob == job else { return }
+        let small = Compositor.compose(base: img, overlay: nil, maxPx: 220)
+        let big = Compositor.compose(base: img, overlay: nil, maxPx: 640)
+        renderJob += 1
+        loadingID = nil
+        assetID = asset.localIdentifier
+        self.src = loadingSrc
         base = c.baseCG
         aspect = CGFloat(img.width) / CGFloat(max(1, img.height))
-        baseSmall = Compositor.compose(base: img, overlay: nil, maxPx: 220)
-        baseBig = Compositor.compose(base: img, overlay: nil, maxPx: 640)
+        baseSmall = small
+        baseBig = big
         comp = c
         quad = c.quad
         fingerShare = c.fingerShare
         oldIsBack = c.oldCardIsBack
         status = c.found ? .found : .guessed
-        // det valgte kort lægges på med det samme
-        if current != nil { setCurrent(current, s: s) }
+        overlay = o
+        overlayCard = o == nil ? nil : current
+        revealed = false
+        publish()
+        // kortet blev skiftet, mens fotoet blev analyseret
+        if current?.code != code { setCurrent(current, s: s) }
+    }
+
+    /// Samme foto, men pladsen i biblioteket har flyttet sig
+    func moved(to s: Int32) {
+        if loadingID != nil { loadingSrc = s; return }
+        guard src != s else { return }
+        src = s
+        publish()
     }
 
     /// Glem billedet helt (fx når adgang til fotos mangler)
     func clear() {
         job += 1
+        loadingID = nil
+        renderJob += 1
         status = .none
         assetID = nil
         src = nil
@@ -83,29 +147,31 @@ final class Trick {
         comp = nil
         quad = nil
         overlay = nil
-        TrickThumbs.shared.set(src: nil, small: nil, big: nil)
-        rev += 1
+        overlayCard = nil
+        publish()
     }
 
     // MARK: Kort
 
-    /// Vis dette kort nu (nil = originalen)
+    /// Vis dette kort (nil = originalen)
     func setCurrent(_ card: Card?, s: Settings) {
+        if card != current { revealed = false }
         current = card
         Self.saveCard(card)
+        renderJob += 1
         guard let card, let comp else {
             overlay = nil
-            updateThumbs()
+            overlayCard = nil
+            publish()
             return
         }
-        renderJob += 1
         let myJob = renderJob
         Task {
             let o = await Task.detached(priority: .userInitiated) { comp.overlay(card.code, s: s) }.value
             guard myJob == renderJob, current == card else { return }
             overlay = o
             overlayCard = o == nil ? nil : card
-            updateThumbs()
+            publish()
         }
     }
 
@@ -115,12 +181,54 @@ final class Trick {
         current = nil
         Self.saveCard(nil)
         overlay = nil
-        updateThumbs()
+        overlayCard = nil
+        revealed = false
+        publish()
     }
 
     /// Tegn kortet igen efter ændrede indstillinger
     func rerender(s: Settings) {
         setCurrent(current, s: s)
+    }
+
+    func setSwipe(_ on: Bool) {
+        guard on != swipe else { return }
+        swipe = on
+        publish()
+    }
+
+    /// Kortet er swipet frem i fremviseren (det ses allerede)
+    func revealDone() {
+        guard !revealed else { return }
+        revealed = true
+        publish(force: true)
+    }
+
+    // MARK: Det der vises
+
+    /// Fremviseren står på siden `s` (nil = lukket). Ventende ændringer vises, når man går væk fra billedet.
+    func setViewing(_ s: Int32?) {
+        viewing = s
+        if pending { publish() }
+    }
+
+    private func make() -> TrickView? {
+        guard let src, let assetID, let base else { return nil }
+        return TrickView(src: src, assetID: assetID, base: base, aspect: aspect, overlay: overlay, card: overlayCard,
+                         masked: swipe && !revealed, small: baseSmall, big: baseBig)
+    }
+
+    /// Vis det nye sæt på én gang. Står fremviseren på billedet, og ville det se anderledes ud, venter det.
+    private func publish(force: Bool = false) {
+        let next = make()
+        if !force, let v = viewing, (view?.visible(v) ?? "") != (next?.visible(v) ?? "") {
+            pending = true
+            return
+        }
+        pending = false
+        let old = view
+        view = next
+        updateThumbs(old: old)
     }
 
     // MARK: Hjørner
@@ -163,14 +271,15 @@ final class Trick {
 
     // MARK: Miniaturer og gem
 
-    private func updateThumbs() {
-        guard let src else { return }
-        if overlay == nil {
+    private func updateThumbs(old: TrickView?) {
+        let v = view
+        if let v, v.overlay != nil, !v.masked, let bs = v.small, let bb = v.big {
+            TrickThumbs.shared.set(src: v.src, small: Compositor.compose(base: bs, overlay: v.overlay, maxPx: 220),
+                                   big: Compositor.compose(base: bb, overlay: v.overlay, maxPx: 640))
+        } else {
             TrickThumbs.shared.set(src: nil, small: nil, big: nil)
-        } else if let bs = baseSmall, let bb = baseBig {
-            TrickThumbs.shared.set(src: src, small: Compositor.compose(base: bs, overlay: overlay, maxPx: 220),
-                                   big: Compositor.compose(base: bb, overlay: overlay, maxPx: 640))
         }
+        staleSrcs = [old?.src, v?.src].compactMap { $0 }
         rev += 1
     }
 

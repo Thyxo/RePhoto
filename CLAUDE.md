@@ -11,18 +11,18 @@ Basis og fælles regler: https://github.com/Thyxo/Thyxo (guides/magi.md og guide
 
 ## Arkitektur
 
-- `ios/RePhoto/Model/`: ren Swift. `Card` (parser: "KH", "10♦", "hjerter dame", "queen of hearts"), `Quad` (kortets hjørner), `Homography`, `CardFinder` (finder kortet: lyst område med kortform + point til alle bud, også Visions), `CardSwap` (selve kortskiftet: kanter, skygge-kort af det hvide papir, farver, skarphed, fingre), `Settings`, `Shuffle`.
+- `ios/RePhoto/Model/`: ren Swift. `Card` (parser: "KH", "10♦", "hjerter dame", "queen of hearts"), `Quad` (kortets hjørner), `Homography`, `CardFinder` (finder kortet: lyst område med kortform, prøvet med og uden kant-snit + point til alle bud, også Visions), `CardSwap` (selve kortskiftet: kanter, skygge-kort af det hvide papir, farver, skarphed, fingre), `Settings`, `Shuffle`.
 - `ios/RePhoto/Compositor/`: `CardDetector` (Vision: rektangler), `Compositor` (CGImage ↔ `RGBA8`, vælger kortet med `CardFinder.rank`, kalder `CardSwap`). Laver et lille gennemsigtigt lag over kortets område, så et skift er øjeblikkeligt.
 - `CardFinder`/`CardSwap` testes på rigtige fotos uden iPhone: `scripts/cardswap-demo.py foto.jpg auto KS ud.jpg` (eller fire hjørner) (laver også `ud-maske.png`: rødt = bevares, blåt = gammelt tryk).
 - `ios/RePhoto/App/`: `AppState` (bibliotek, kortvalg, relæ), `Trick` (billedet med kortet: det valgte kort huskes i UserDefaults `rephoto.card` og lægges på hvert nyt foto, miniaturer).
-- `ios/RePhoto/Views/`: `GridView` (UIKit-gitter fra Mosaik), `LibraryScreen`, `Viewer` + `PhotoPager` (UIKit-sider, træk ned) + `ZoomPhoto` (zoom), `CardList` (skjult kortliste), `SecretPanel`, `CornerEditor`.
+- `ios/RePhoto/Views/`: `GridView` (UIKit-gitter fra Mosaik), `LibraryScreen`, `Viewer` + `PhotoPager` (UIKit-sider, træk ned) + `ZoomPhoto` (zoom, swipe-afsløring), `CardList` (skjult kortliste), `SecretPanel`, `CornerEditor`.
 - `ios/RePhoto/Resources/Cards/`: Bicycle Standard (52 forsider + 2 bagsider), indlæst med `scripts/import-cards.py`. `Pool/` + `pool.json` fra `scripts/fetch-pool.py`.
 - Relæ: `https://relay-production-03f5.up.railway.app` (samme som Mosaik/Noter+). Felter: `kort` `{card|q, at}`, `google`, `force`.
 
 ## Hemmelig styring
 
 - Kortliste: 3 hurtige tryk på titlen "Bibliotek" (52 kort, ét tryk = valgt). Panel: 5 hurtige tryk. Panik: hold 1 sek. på "Bibliotek" (originalen igen).
-- Kortet vælges, før telefonen vises (liste, panel eller relæ). Fremviseren har ingen skjulte funktioner: brugeren ville ikke have tilfældige skift eller gnid.
+- Kortet vælges, før telefonen vises (liste, panel eller relæ). I fremviseren er der kun ét: swipe med én finger på kortet (indstilling `reveal`: `swipe` standard, `ready` = vises med det samme). Mens fingeren er på det skjulte kort, står billedet stille (`RubRecognizer.holding` blokerer rulning, bladring og træk-ned).
 
 ## Nemme at ødelægge
 
@@ -32,5 +32,7 @@ Basis og fælles regler: https://github.com/Thyxo/Thyxo (guides/magi.md og guide
 - `CardSwap` regner lineært (sRGB-kurven fjernet). Kortbillederne er sRGB; `artRed`/`artBlack` er deres rød og sort. Skiftes kortbillederne, så mål dem igen.
 - `CardSwap.init` laver al analysen; `render()` kun læser, så den kan køre på flere tråde.
 - Kopier gemt fra panelet huskes (`RealPhotos.copies`) og vælges aldrig som billedet med kortet.
-- Miniaturen af billedet med kortet kommer fra `TrickThumbs` (ImageStore spørger den først). Gitteret genindlæser via `trick.rev`.
+- Miniaturen af billedet med kortet kommer fra `TrickThumbs` (ImageStore spørger den først). Gitteret genindlæser via `trick.rev` + `trick.staleSrcs`.
+- Gitter og fremviser viser kun `Trick.view` (foto + kort + `masked`), som skiftes samlet i `publish()`. `prepare` analyserer fotoet og tegner kortet i ét stræk. Står fremviseren på billedet (`setViewing`), og ville det se anderledes ud, venter ændringen. Brugeren kræver: intet må skifte, mens billedet ses.
+- `CardSwap`: papir tæt på det gamle tryk (skarpheds-glorie, ≈ 1,5 % af kortet) bruges hverken til skygge-kortet eller som støj; dér lånes korn fra hvidt papir længere væk (`donor`).
 - Ikonet (`AppIcon.appiconset/icon-1024.png`, `icons/icon-512.png`) er Mosaiks. Generér det aldrig på ny uden at blive bedt om det.

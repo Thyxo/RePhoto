@@ -1,6 +1,7 @@
 // Siderne i fremviseren (UIKit, som Fotos selv): bladr vandret, zoom på hver side, træk ned for at lukke.
 // En zoomet side ruller selv, til kanten er nået, og så bladres der videre (indlejrede UIScrollViews).
-// Billedet med kortet: fotoet + kortet som lag ovenpå.
+// Billedet med kortet: fotoet + kortet som lag ovenpå (Trick.view). Med swipe-afsløring ligger kortet skjult, og
+// sætter man fingeren på kortet, står billedet stille (ingen bladring eller træk-ned), mens man swiper.
 import SwiftUI
 import UIKit
 
@@ -44,7 +45,7 @@ struct PhotoPager: UIViewRepresentable {
         c.parent = self
         // læses her, så SwiftUI opdaterer siderne, når billedet med kortet ændrer sig
         let t = app.trick
-        _ = (t.src, t.base, t.overlay, app.rev)
+        _ = (t.view, app.rev)
         if c.count != app.tiles.count {
             c.count = app.tiles.count
             cv.reloadData()
@@ -88,10 +89,10 @@ struct PhotoPager: UIViewRepresentable {
             let z = cell.zoom
             z.onTap = { [weak self] in self?.parent.onTap() }
             z.onZoom = { v in app.viewerZoomed = v }
-            let t = app.trick
-            if let ts = t.src, ts == src, let base = t.base {
+            z.onRevealed = { app.trick.revealDone() }
+            if let v = app.trick.view, v.src == src {
                 cell.show(src: src, trick: true)
-                z.set(base: base, aspect: t.aspect, overlay: t.overlay)
+                z.set(base: v.base, aspect: v.aspect, overlay: v.overlay, masked: v.masked)
             } else {
                 cell.show(src: src, trick: false)
             }
@@ -127,8 +128,8 @@ struct PhotoPager: UIViewRepresentable {
             let v = pan.velocity(in: cv)
             guard v.y > 0, abs(v.y) > abs(v.x) * 1.2 else { return false }
             let ip = IndexPath(item: cv.page, section: 0)
-            if let cell = cv.cellForItem(at: ip) as? PhotoCell, cell.zoom.isZoomed { return false }
-            return true
+            if let cell = cv.cellForItem(at: ip) as? PhotoCell, cell.zoom.isZoomed || cell.zoom.holdingCard { return false }
+            return !cv.holdingCard
         }
     }
 }
@@ -148,6 +149,17 @@ final class PagerView: UICollectionView {
         } else {
             super.layoutSubviews()
         }
+    }
+
+    /// En finger er på det skjulte kort på en af siderne
+    var holdingCard: Bool {
+        visibleCells.contains { ($0 as? PhotoCell)?.zoom.holdingCard == true }
+    }
+
+    /// Bladring venter, mens en finger er på det skjulte kort
+    override func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool {
+        if g === panGestureRecognizer && holdingCard { return false }
+        return super.gestureRecognizerShouldBegin(g)
     }
 
     func show(_ i: Int) {

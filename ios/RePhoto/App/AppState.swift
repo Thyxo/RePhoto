@@ -12,7 +12,7 @@ struct Tile {
 
 @MainActor @Observable
 final class AppState {
-    var s = Settings.load() { didSet { if s != oldValue { s.save() } } }
+    var s = Settings.load() { didSet { if s != oldValue { s.save(); trick.setSwipe(s.reveal == "swipe") } } }
 
     var tiles: [Tile] = []
     var dates: [Date] = []
@@ -49,6 +49,7 @@ final class AppState {
     func start() async {
         guard !started else { return }
         started = true
+        trick.setSwipe(s.reveal == "swipe")
         if s.seed == 0 { s.seed = UInt64.random(in: 1...UInt64.max / 2) }
         ImageStore.shared.preloadSmall()
         if RealPhotos.shared.undetermined { _ = await RealPhotos.shared.requestAccess() }
@@ -101,8 +102,9 @@ final class AppState {
         guard let k else { trick.clear(); return }
         let asset = assets[k]
         let src = Int32(-k - 1)
-        if trick.assetID == asset.localIdentifier && trick.status != .failed {
-            trick.src = src          // samme foto; pladsen kan have flyttet sig
+        let id = asset.localIdentifier
+        if trick.loadingID == id || (trick.loadingID == nil && trick.assetID == id && trick.status != .failed) {
+            trick.moved(to: src)     // samme foto; pladsen kan have flyttet sig
             return
         }
         await trick.prepare(asset: asset, src: src, s: s)

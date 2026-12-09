@@ -56,9 +56,13 @@ struct SecretPanel: View {
                 // MARK: Kort
                 Section {
                     CardGrid(selected: trick.current) { c in app.choose(c) }
+                    Picker("Kortet kommer frem", selection: $app.s.reveal) {
+                        Text("Ved swipe").tag("swipe")
+                        Text("Med det samme").tag("ready")
+                    }
                     Toggle("Lille vibration ved valg", isOn: $app.s.haptics)
                 } header: { Text("Kortet") } footer: {
-                    Text("Hurtigere: 3 hurtige tryk på \"Bibliotek\" åbner kortlisten. Kortet huskes og lægges også på et foto, der tages bagefter. Hold 1 sek. på \"Bibliotek\" = originalen igen.")
+                    Text("Hurtigere: 3 hurtige tryk på \"Bibliotek\" åbner kortlisten. Kortet huskes og lægges også på et foto, der tages bagefter. Ved swipe: billedet viser originalen, til du swiper med én finger hen over kortet (billedet står stille imens). Hold 1 sek. på \"Bibliotek\" = originalen igen.")
                 }
 
                 // MARK: Kilde

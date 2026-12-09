@@ -16,11 +16,16 @@ Native Swift/SwiftUI-app, der installeres med **SideStore**. Den bygges i GitHub
 ## Rutine trin for trin
 
 1. **Tag fotoet** med Kamera. Bed tilskueren holde kortet stille med **forsiden** mod kameraet (et talkort er bedst) og tommelfingeren midt på en langside (ikke på hjørnet med tal og kulør).
-2. **Vælg kortet uset:** åbn "Fotos" (denne app), tryk **3 gange hurtigt på "Bibliotek"**. Kortlisten med alle 52 kort kommer frem. Tryk på kortet, og listen lukker. Øverst i listen ses fotoet med den fundne ramme (grøn) og "Klar", når kortet er tegnet.
-3. **Giv tilskueren telefonen.** Det nyeste billede (nederst til højre) har kortet, også i miniaturen. Ingen hemmelige tryk, mens tilskueren kigger: alt opfører sig som Fotos.
-4. **Nulstil:** hold fingeren 1 sek. på "Bibliotek". Originalen er tilbage.
+2. **Vælg kortet uset:** åbn "Fotos" (denne app), tryk **3 gange hurtigt på "Bibliotek"**. Kortlisten med alle 52 kort kommer frem. Tryk på kortet, og listen lukker. Øverst i listen ses fotoet med den fundne ramme (grøn) og "Klar – swipe på kortet", når kortet er tegnet.
+3. **Åbn billedet** (nederst til højre). Det viser stadig det gamle kort.
+4. **Swipe med én finger hen over kortet.** Billedet står helt stille, mens fingeren er på kortet (ingen bladring, intet træk ned). Det nye kort kommer frem under fingeren, og resten toner frem, når fingeren løftes. Herefter er det et helt almindeligt foto, også miniaturen.
+5. **Nulstil:** hold fingeren 1 sek. på "Bibliotek". Originalen er tilbage.
 
-**Vælg kortet før fotoet:** kortet huskes, også når appen lukkes, og lægges på det nyeste foto, så snart appen åbnes. Ved en fast forudsigelse (eller via relæet) kan kortet altså vælges, før fotoet tages. Når appen åbnes, er det allerede skiftet.
+**Vælg kortet før fotoet:** kortet huskes, også når appen lukkes, og lægges på det nyeste foto, så snart appen åbnes. Ved en fast forudsigelse (eller via relæet) kan kortet altså vælges, før fotoet tages. Når appen åbnes, er det allerede klar.
+
+**Uden swipe:** i panelet, *Kortet kommer frem: Med det samme*. Så har billedet kortet, også i miniaturen, før det åbnes.
+
+**Intet skifter, mens billedet ses.** Et nyt foto, et nyt kort (fx via relæet) eller et bedre fund vises først, når man går væk fra billedet. Foto og kort skiftes altid samlet.
 
 Kortet kan også komme via **relæet** (fx fra Fake Google, Noter+ eller en Genvej).
 
@@ -31,7 +36,7 @@ Kortet kan også komme via **relæet** (fx fra Fake Google, Noter+ eller en Genv
 | Område | Indhold |
 |---|---|
 | Billedet | Forhåndsvisning med den fundne ramme (grøn), det valgte kort, *Justér kortets hjørner* (med lup), *Find kortet igen*, *Vis fingre*, *Nulstil* |
-| Kortet | Alle 52 kort (som kortlisten), vibration ved valg |
+| Kortet | Alle 52 kort (som kortlisten), *Kortet kommer frem* (ved swipe / med det samme), vibration ved valg |
 | Hvilket foto | *Nyeste* (standard) eller *Valgt* (et bestemt foto fra kamerarullen) |
 | Realisme | Lys, sort-niveau, blødhed, korn, kortets størrelse, bevar fingre, drej kortet |
 | Relæ | Rum-kode, felter, test-afsendelse |
@@ -40,7 +45,7 @@ Kortet kan også komme via **relæet** (fx fra Fake Google, Noter+ eller en Genv
 ## Sådan virker tricket
 
 - **Kortet findes** to veje: Vision (rektangler) og appens egen søgning efter det største lyse område med et korts form (`CardFinder`, virker også når en finger dækker et hjørne). Alle bud får point for en lys kant hele vejen rundt, kontrast til baggrunden og størrelse; et bud inde i et andet (en pip, et halvt kort) taber. Derefter findes **kanterne præcist** (den skarpeste overgang langs hver kant). Finder den forkert, justeres hjørnerne i panelet (gemmes pr. foto).
-- **Kun trykket skiftes.** Det gamle korts hvide papir viser præcis, hvordan lyset falder (farvetone, skygger, blank flade). Det måles og glattes ud under trykket ("skygge-kortet"). Det nye kort tegnes som skygge-kortet × det nye tryk. Hvor det gamle kort var hvidt, bliver **fotoets egen støj** liggende, så papiret er pixel for pixel det samme.
+- **Kun trykket skiftes.** Det gamle korts hvide papir viser præcis, hvordan lyset falder (farvetone, skygger, blank flade). Det måles og glattes ud under trykket ("skygge-kortet"). Det nye kort tegnes som skygge-kortet × det nye tryk. Hvor det gamle kort var hvidt, bliver **fotoets egen støj** liggende, så papiret er pixel for pixel det samme. Hvor det gamle tryk var, lånes kornet fra hvidt papir længere væk, og den lyse kant, kameraets skarphedsfilter laver rundt om trykket, bruges ikke (ellers ses "spøgelseslinjer" af det gamle kort).
 - **Farverne** måles på det gamle tryk væk fra fingeren: det røde og det sorte, som kameraet så dem. Det nye korts rød og sort får samme farve. Havde det gamle kort intet rødt (♣/♠), kan rød hud ved neglene aldrig blive til "tryk".
 - **Skarphed** måles på kanterne af det gamle tryk, og det nye kort sløres lige så meget + kameraets skarphedsfilter og korn.
 - **Fingre og andet over kortet:** alt der ikke er papir eller tryk, og som hænger sammen med kortets kant, bliver liggende (fingre, skygger, baggrund ved hjørnerne). Er det gamle kort en bagside, findes fingre på hudfarven.

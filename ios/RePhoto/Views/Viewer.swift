@@ -50,14 +50,21 @@ struct ViewerView: View {
                 }
             }
             .frame(width: size.width, height: size.height)
-            .onAppear { open(size) }
-            .onDisappear { app.viewerZoomed = false }
+            .onAppear { open(size); viewing(idx) }
+            .onDisappear { app.viewerZoomed = false; app.trick.setViewing(nil) }
             .onChange(of: current) { _, v in
                 if let v, hero == nil, !closing { app.heroHidden = v }
+                viewing(idx)
             }
+            .onChange(of: app.rev) { _, _ in viewing(idx) }
         }
         .ignoresSafeArea()
         .statusBarHidden(!chrome)
+    }
+
+    /// Siden der ses (billedet med kortet ændres ikke, mens det ses)
+    private func viewing(_ i: Int) {
+        app.trick.setViewing(app.tiles.indices.contains(i) ? app.tiles[i].src : nil)
     }
 
     private func tapped() {
