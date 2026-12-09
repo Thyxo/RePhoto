@@ -181,6 +181,11 @@ do {
         check(abs(g.icon - Double(icon)) <= 3 && g.bg == "#000000", "hjemmeskærm: ikon \(g.icon), baggrund \(g.bg)")
         check(g.dotsTop > 960 && g.dotsTop < 1020, "hjemmeskærm: prikkerne \(g.dotsTop)")
         check(g.occupied[2][5] == "1100" && g.occupied[0][5] == "1111", "hjemmeskærm: felter med ikoner")
+        check(g.occupancy(shot(2)) == g.occupied[2] && g.occupancy(shot(0)) == g.occupied[0], "hjemmeskærm: felter målt på en udskiftet side")
+        var sw = g
+        sw.notes = .init(page: 2, row: 5, col: 1)
+        sw.swapPages(0, 2)
+        check(sw.occupied[0] == g.occupied[2] && sw.notes == nil, "hjemmeskærm: sider byttes, Fotos-ikonet vælges igen")
         // kort-input: værdi på side 1 (de 4 nederste rækker, kolonne 2-4), K under ikonerne, kulør på side 2
         let mid = { (r: Int, c: Int) in (Double(cols[c] + icon / 2), Double(rows[r] + icon / 2)) }
         let (x1, y1) = mid(2, 1), (x2, y2) = mid(5, 3), (x3, y3) = mid(3, 0)

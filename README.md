@@ -33,7 +33,7 @@ Kortet kan også komme via **relæet** (fx fra Fake Google, Noter+ eller en Genv
 
 Samme hjemmeskærm og samme kort-input som i dine webapps (Stopwatch+, `fakehome.js`), bygget nativt ind i appen.
 
-1. **Opsæt én gang:** panelet → *Falsk hjemmeskærm* → *Opsæt egen hjemmeskærm*. Enten 3 screenshots (ensfarvet mørk baggrund, Fotos-ikonet på side 3), som måles automatisk, eller *Importér fra en webapp*: i Stopwatch+/Notes → Egen hjemmeskærm → Del til andre apps → Gem i Filer, og vælg filen her. Tryk på Fotos-ikonet på side 3 → *Gem og brug*.
+1. **Opsæt én gang:** panelet → *Falsk hjemmeskærm* → *Opsæt egen hjemmeskærm*. Enten 3 screenshots (ensfarvet mørk baggrund, Fotos-ikonet på side 3), som måles automatisk, eller *Importér fra en webapp*: i Stopwatch+/Notes → Egen hjemmeskærm → Del til andre apps → Gem i Filer, og vælg filen her. Editoren åbner: tryk på Fotos-ikonet (siden flyttes selv til plads 3), byt rundt på siderne med pilene, *Udskift side N* med et nyt screenshot, og *Vis felter* viser værdi- og kulør-felterne. → *Gem og brug*. En gemt opsætning kan altid åbnes igen med *Redigér*.
 2. **Perform:** kortlisten → **huset** (eller panelet). Hjemmeskærmen vises (din rigtige statuslinje ovenpå).
 3. **Indtast kortet**, mens du "leder efter Fotos":
    - **Side 1 → 2 = værdien.** Start swipet på et ikon i de 4 nederste rækker, kolonne 2-4: 1·2·3 / 4·5·6 / 7·8·9 / 10·J·Q (oppefra). **K** = det tomme felt under ikonerne.

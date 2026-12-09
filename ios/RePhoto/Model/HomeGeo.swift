@@ -75,6 +75,39 @@ struct HomeGeo: Codable, Equatable {
         return v + s
     }
 
+    /// Hvilke felter har et ikon på en side (hele skærmbilledet, W × H): midten af feltet afviger fra baggrunden
+    func occupancy(_ img: RGBA8) -> [String] {
+        let (r, g, b) = bgRGB
+        let bg = [r * 255, g * 255, b * 255]
+        let sx = Double(img.w) / W, sy = Double(img.h) / H
+        return rows.map { top in
+            String(cols.map { left -> Character in
+                var hit = 0, n = 0
+                let step = max(1.0, icon / 24)
+                var y = top + icon * 0.2
+                while y < top + icon * 0.8 {
+                    var x = left + icon * 0.2
+                    while x < left + icon * 0.8 {
+                        let px = min(img.w - 1, max(0, Int(x * sx))), py = min(img.h - 1, max(0, Int(y * sy)))
+                        let k = (py * img.w + px) * 4
+                        n += 1
+                        if (0..<3).contains(where: { abs(Double(img.px[k + $0]) - bg[$0]) > 22 }) { hit += 1 }
+                        x += step
+                    }
+                    y += step
+                }
+                return n > 0 && hit * 10 > n * 3 ? "1" : "0"
+            })
+        }
+    }
+
+    /// Byt to sider (geometrien er ens; felterne og Fotos-ikonet følger med)
+    mutating func swapPages(_ a: Int, _ b: Int) {
+        guard a != b, a >= 0, b >= 0, a < 3, b < 3 else { return }
+        if occupied.count == 3 { occupied.swapAt(a, b) }
+        if let n = notes, n.page == a || n.page == b { notes = nil }
+    }
+
     var bgRGB: (Double, Double, Double) {
         let hex = bg.trimmingCharacters(in: CharacterSet(charactersIn: "#"))
         guard hex.count == 6, let v = Int(hex, radix: 16) else { return (0, 0, 0) }

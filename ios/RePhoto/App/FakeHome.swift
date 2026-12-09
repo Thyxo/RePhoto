@@ -134,6 +134,15 @@ final class FakeHome {
         }
     }
 
+    /// Billedet i sin pixelstørrelse, retning rettet og skala 1 (så alt måles i screenshot-pixels)
+    nonisolated static func normalized(_ img: UIImage) -> UIImage {
+        if img.imageOrientation == .up && img.scale == 1 { return img }
+        let f = UIGraphicsImageRendererFormat.default()
+        f.scale = 1
+        let size = CGSize(width: (img.size.width * img.scale).rounded(), height: (img.size.height * img.scale).rounded())
+        return UIGraphicsImageRenderer(size: size, format: f).image { _ in img.draw(in: CGRect(origin: .zero, size: size)) }
+    }
+
     /// Et udsnit af et billede som PNG (screenshot-pixels)
     nonisolated static func crop(_ img: UIImage, _ rect: CGRect) -> Data? {
         let f = UIGraphicsImageRendererFormat.default()
