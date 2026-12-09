@@ -152,6 +152,53 @@ do {
     check(ink[(12 + 30) * rw + 12 + 25] && !ink[(12 + 125) * rw + 12 + 90], "det gamle tryk kendes fra skabelonen")
 }
 
+// 3c. Falsk hjemmeskærm: kort-input og analyse af screenshots
+do {
+    // syntetiske screenshots: sort baggrund, 4 × 6 ikoner (forskellige pr. side), prikker og dock
+    let W = 590, H = 1278
+    let cols = [29, 168, 309, 448], rows = [122, 262, 401, 541, 680, 820], icon = 112
+    func shot(_ page: Int) -> RGBA8 {
+        var img = RGBA8(w: W, h: H)
+        for i in 0..<(W * H) { img.px[i * 4 + 3] = 255 }
+        func fill(_ x0: Int, _ y0: Int, _ w: Int, _ h: Int, _ c: (UInt8, UInt8, UInt8)) {
+            for y in y0..<(y0 + h) { for x in x0..<(x0 + w) {
+                let o = (y * W + x) * 4; img.px[o] = c.0; img.px[o + 1] = c.1; img.px[o + 2] = c.2
+            } }
+        }
+        for (r, y) in rows.enumerated() { for (c, x) in cols.enumerated() where !(page == 2 && r == 5 && c > 1) {
+            fill(x, y, icon, icon, (UInt8(40 + 30 * r), UInt8(60 + 40 * c), UInt8(90 + 50 * page)))
+            fill(x + 20, y + icon + 8, icon - 40, 10, (220, 220, 220))   // navnet
+        } }
+        for d in 0..<3 { fill(W / 2 - 30 + d * 24, 1020, 10, 10, d == page ? (255, 255, 255) : (110, 110, 110)) }   // prikker
+        fill(20, 1080, W - 40, 150, (60, 60, 64))   // dock
+        fill(20, 10, 80, 22, (255, 255, 255))         // statuslinje
+        return img
+    }
+    if let r = try? HomeAnalyzer.analyze([shot(0), shot(1), shot(2)]) {
+        let g = r.geo
+        check(g.cols.count == 4 && zip(g.cols, cols).allSatisfy { abs($0 - Double($1)) <= 3 }, "hjemmeskærm: kolonner \(g.cols)")
+        check(g.rows.count == 6 && zip(g.rows, rows).allSatisfy { abs($0 - Double($1)) <= 3 }, "hjemmeskærm: rækker \(g.rows)")
+        check(abs(g.icon - Double(icon)) <= 3 && g.bg == "#000000", "hjemmeskærm: ikon \(g.icon), baggrund \(g.bg)")
+        check(g.dotsTop > 960 && g.dotsTop < 1020, "hjemmeskærm: prikkerne \(g.dotsTop)")
+        check(g.occupied[2][5] == "1100" && g.occupied[0][5] == "1111", "hjemmeskærm: felter med ikoner")
+        // kort-input: værdi på side 1 (de 4 nederste rækker, kolonne 2-4), K under ikonerne, kulør på side 2
+        let mid = { (r: Int, c: Int) in (Double(cols[c] + icon / 2), Double(rows[r] + icon / 2)) }
+        let (x1, y1) = mid(2, 1), (x2, y2) = mid(5, 3), (x3, y3) = mid(3, 0)
+        check(g.valueAt(g.cellAt(x1, y1)) == 1 && g.valueAt(g.cellAt(x2, y2)) == 12, "hjemmeskærm: værdier 1 og Q")
+        check(g.valueAt(g.cellAt(300, Double(rows[5] + icon + 40))) == 13, "hjemmeskærm: K under ikonerne")
+        check(g.valueAt(g.cellAt(x3, y3)) == nil && g.suitAt(g.cellAt(x3, y3)) == "H", "hjemmeskærm: kulør ♥ i 3. nederste række")
+        check(HomeGeo.card(value: 12, suit: "H", fallback: nil) == "QH" && HomeGeo.card(value: nil, suit: "S", fallback: "10D") == "10S"
+              && HomeGeo.card(value: nil, suit: nil, fallback: "AS") == nil, "hjemmeskærm: kortkoder")
+    } else { check(false, "hjemmeskærm: analysen fejlede") }
+    // samme fil som webapps (Stopwatch+, Notes) bruger
+    let geo = HomeGeo(W: 4, H: 8, bg: "#000000", pagesTop: 1, pagesH: 4, dotsTop: 5, dotsH: 3, dockTop: nil, dockH: nil,
+                      icon: 1, cols: [0, 1, 2, 3], rows: [1, 2, 3, 4], occupied: [], notes: .init(page: 2, row: 1, col: 1))
+    let f = try! HomeSetupFile.make(geo: geo, pages: [Data([1]), Data([2]), Data([3])], bottoms: [Data([4]), Data([5]), Data([6])], icon: Data([7]))
+    let back = try? HomeSetupFile.parse(f)
+    check(back?.geo == geo && back?.pages[2] == Data([3]) && back?.icon == Data([7]), "hjemmeskærm: fil frem og tilbage")
+    check((try? HomeSetupFile.parse(Data("{\"type\":\"x\"}".utf8))) == nil, "hjemmeskærm: forkert fil afvises")
+}
+
 // 4. Blandingen
 let mix = Shuffle.pool(count: 100, length: 250, seed: 7)
 check(mix.count == 250 && Set(mix).count == 100, "blanding bruger hele puljen")

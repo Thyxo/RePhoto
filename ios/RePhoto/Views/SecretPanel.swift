@@ -73,6 +73,20 @@ struct SecretPanel: View {
                     Text("Hurtigere: hold 0,5 sek. på \"Bibliotek\" = kortlisten. Kortet huskes og lægges også på et foto, der tages bagefter. Fake → ægte: billedet viser det valgte kort; swipe op eller ned over kortet, så forsvinder det, og det ægte foto kommer frem (billedet står stille imens). Et nyt kortvalg gør klar igen. \"Originalen\" i kortlisten = nulstil.")
                 }
 
+                // MARK: Falsk hjemmeskærm
+                Section {
+                    if app.home.ready {
+                        Button { app.startPerform() } label: { Label("Perform – vis hjemmeskærm", systemImage: "house.fill") }
+                    }
+                    NavigationLink { HomeSetupView() } label: {
+                        Label(app.home.ready ? "Hjemmeskærm: sat op" : "Opsæt egen hjemmeskærm …", systemImage: "iphone")
+                    }
+                    Toggle("Start i hjemmeskærmen", isOn: $app.s.homeOnStart)
+                        .disabled(!app.home.ready)
+                } header: { Text("Falsk hjemmeskærm") } footer: {
+                    Text("Som i dine webapps: dine swipes vælger kortet (side 1 → 2 = værdi, side 2 → 3 = kulør), og et tryk på Fotos åbner appen med kortet på fotoet. 3 tryk på et tomt sted = kortlisten.")
+                }
+
                 // MARK: Kilde
                 Section("Hvilket foto") {
                     Picker("Foto", selection: $app.s.source) {

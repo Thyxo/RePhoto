@@ -22,6 +22,14 @@ struct CardList: View {
                     Text("Kort: \(t.current?.label ?? "originalen")").font(.system(size: 13)).foregroundStyle(.secondary)
                 }
                 Spacer()
+                if app.home.ready {
+                    // falsk hjemmeskærm: kortet vælges med swipes
+                    Button { app.startPerform() } label: {
+                        Image(systemName: "house.fill")
+                            .font(.system(size: 19))
+                            .frame(width: 40, height: 40)
+                    }
+                }
                 Button { settings = true } label: {
                     Image(systemName: "gearshape.fill")
                         .font(.system(size: 20))

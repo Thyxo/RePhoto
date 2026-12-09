@@ -41,6 +41,9 @@ final class AppState {
     @ObservationIgnored private var started = false
     @ObservationIgnored private var newestSeen: String?
 
+    /// Den falske hjemmeskærm (kort-input via swipes, se FakeHome)
+    let home = FakeHome()
+
     /// Zoom-niveauer (kolonner) som i Fotos
     let levels = [3, 5, 15, 30]
 
@@ -50,6 +53,7 @@ final class AppState {
         guard !started else { return }
         started = true
         trick.setMode(s.reveal)
+        if s.homeOnStart && home.ready { home.perform() }
         if s.seed == 0 { s.seed = UInt64.random(in: 1...UInt64.max / 2) }
         ImageStore.shared.preloadSmall()
         if RealPhotos.shared.undetermined { _ = await RealPhotos.shared.requestAccess() }
@@ -127,6 +131,31 @@ final class AppState {
     func choose(_ card: Card?) {
         trick.setCurrent(card, s: s)
         tick()
+    }
+
+    // MARK: Falsk hjemmeskærm
+
+    /// Vis hjemmeskærmen (fra kortlisten eller panelet)
+    func startPerform() {
+        guard home.ready else { return }
+        cardListOpen = false
+        secretOpen = false
+        viewerIndex = nil
+        home.perform()
+    }
+
+    /// Fotos-ikonet er trykket: kortet fra swipene vælges (uden vibration), og appen åbner ud af ikonet
+    func homeLaunch(_ rect: CGRect, value: Int?, suit: String?) {
+        if let code = HomeGeo.card(value: value, suit: suit, fallback: trick.current?.code), let c = Card.parse(code) {
+            trick.setCurrent(c, s: s)
+        }
+        home.launch(from: rect)
+    }
+
+    /// 3 tryk på et tomt sted: ud af hjemmeskærmen, til kortlisten
+    func homeSecret() {
+        home.exit()
+        cardListOpen = true
     }
 
     /// Panik / nulstil: originalen igen.

@@ -15,6 +15,9 @@ struct Settings: Codable, Equatable {
     var method = "classic"       // classic (lyse områder) | match (beta: kortets kanter + genkendelse af det gamle kort)
     var deck = "red"              // bagside, når et kort skal vises med bagsiden op: red | blue
 
+    // Falsk hjemmeskærm
+    var homeOnStart = false       // appen starter i den falske hjemmeskærm
+
     // Kortlisten
     var haptics = true            // lille vibration når et kort er valgt
 

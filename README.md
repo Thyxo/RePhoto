@@ -29,6 +29,20 @@ Native Swift/SwiftUI-app, der installeres med **SideStore**. Den bygges i GitHub
 
 Kortet kan også komme via **relæet** (fx fra Fake Google, Noter+ eller en Genvej).
 
+### Falsk hjemmeskærm (kortet indtastes med swipes)
+
+Samme hjemmeskærm og samme kort-input som i dine webapps (Stopwatch+, `fakehome.js`), bygget nativt ind i appen.
+
+1. **Opsæt én gang:** panelet → *Falsk hjemmeskærm* → *Opsæt egen hjemmeskærm*. Enten 3 screenshots (ensfarvet mørk baggrund, Fotos-ikonet på side 3), som måles automatisk, eller *Importér fra en webapp*: i Stopwatch+/Notes → Egen hjemmeskærm → Del til andre apps → Gem i Filer, og vælg filen her. Tryk på Fotos-ikonet på side 3 → *Gem og brug*.
+2. **Perform:** kortlisten → **huset** (eller panelet). Hjemmeskærmen vises (din rigtige statuslinje ovenpå).
+3. **Indtast kortet**, mens du "leder efter Fotos":
+   - **Side 1 → 2 = værdien.** Start swipet på et ikon i de 4 nederste rækker, kolonne 2-4: 1·2·3 / 4·5·6 / 7·8·9 / 10·J·Q (oppefra). **K** = det tomme felt under ikonerne.
+   - **Side 2 → 3 = kuløren.** Start swipet hvor som helst i rækken: 4. nederste = ♣, 3. = ♥, 2. = ♠, nederste = ♦.
+   - Swiper du forkert, så swipe tilbage og om igen (det sidste swipe tæller). Mangler værdi eller kulør, beholdes den del fra kortet før.
+4. **Tryk på Fotos:** appen vokser ud af ikonet som på iPhone, og det nyeste foto har allerede det nye kort.
+
+3 tryk på et tomt sted på hjemmeskærmen = kortlisten. *Start i hjemmeskærmen* (panelet) viser den, så snart appen åbnes.
+
 ## Hemmeligt panel
 
 **Tandhjulet øverst i kortlisten** (hold ½ sek. på "Bibliotek").
@@ -39,6 +53,7 @@ Kortet kan også komme via **relæet** (fx fra Fake Google, Noter+ eller en Genv
 | Kortet | Alle 52 kort (som kortlisten), *Swipe* (fake → ægte / ægte → fake / altid fake), vibration ved valg |
 | Hvilket foto | *Nyeste* (standard) eller *Valgt* (et bestemt foto fra kamerarullen) |
 | Realisme | Lys, sort-niveau, blødhed, korn, kortets størrelse, bevar fingre, drej kortet |
+| Falsk hjemmeskærm | *Perform*, opsætning (screenshots eller import fra webapps, del til webapps), *Start i hjemmeskærmen* |
 | Relæ | Rum-kode, felter, test-afsendelse |
 | Kamerarulle | Antal ægte fotos, *Gem billedet med kortet i kamerarullen* (så tilskueren kan få det tilsendt) |
 
