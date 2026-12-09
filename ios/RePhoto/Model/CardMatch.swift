@@ -482,7 +482,7 @@ enum CardMatch {
             }
             let t2 = library.template(index, gw: 60, gh: 84)
             let r = refine(fine, quad: q, template: t2)
-            if debug { print(String(format: "  finjusteret %.3f %@", r.score, library.arts[index].name), r.quad.map { String(format: "%.1f,%.1f", $0.x, $0.y) }.joined(separator: " ")) }
+            if debug { print(String(format: "  finjusteret %.3f kant %.2f %@", r.score, edgeFit(fine, quad: r.quad), library.arts[index].name), r.quad.map { String(format: "%.1f,%.1f", $0.x, $0.y) }.joined(separator: " ")) }
             if r.score > (best?.score ?? -1) {
                 // tilbage til fotoets egen rækkefølge (det nye kort tegnes med indekset øverst til venstre)
                 let rot = s.rot != (index != s.index && again.rot)
@@ -491,7 +491,7 @@ enum CardMatch {
             }
         }
         if debug { print(String(format: "match i alt %.0f ms", Date().timeIntervalSince(t0) * 1000)) }
-        guard let b = best, b.score > 0.55 else { return nil }
+        guard let b = best, b.score > 0.72 else { return nil }  // ægte kort ≥ 0,84 på testfotos; andet ≤ 0,61
         return b
     }
 }
