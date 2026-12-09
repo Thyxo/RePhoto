@@ -16,14 +16,14 @@ Native Swift/SwiftUI-app, der installeres med **SideStore**. Den bygges i GitHub
 ## Rutine trin for trin
 
 1. **Tag fotoet** med Kamera. Bed tilskueren holde kortet stille med **forsiden** mod kameraet (et talkort er bedst) og tommelfingeren midt på en langside (ikke på hjørnet med tal og kulør).
-2. **Vælg kortet uset:** åbn "Fotos" (denne app), **hold fingeren ½ sek. på "Bibliotek"**. Kortlisten med alle 52 kort kommer frem. Tryk på kortet, og listen lukker. Øverst i listen ses fotoet med den fundne ramme (grøn) og "Klar – swipe op eller ned over kortet", når kortet er tegnet.
-3. **Åbn billedet** (nederst til højre). Det viser stadig det gamle kort.
-4. **Swipe op eller ned hen over kortet** (start gerne over eller under kortet). Billedet står helt stille imens (ingen bladring, intet træk ned). Det nye kort glider frem bag fingeren, og resten toner frem, når fingeren løftes. Herefter er det et helt almindeligt foto, også miniaturen. Starter fingeren på selve kortet, virker swipe i alle retninger.
+2. **Vælg kortet uset:** åbn "Fotos" (denne app), **hold fingeren ½ sek. på "Bibliotek"**. Kortlisten med alle 52 kort kommer frem. Tryk på kortet, og listen lukker. Øverst i listen ses fotoet med den fundne ramme (grøn) og "Klar – swipe over kortet", når kortet er tegnet.
+3. **Åbn billedet** (nederst til højre). Det viser det valgte kort (fake), også i miniaturen.
+4. **Swipe op eller ned hen over kortet** (start gerne over eller under kortet). Billedet står helt stille imens (ingen bladring, intet træk ned). Kortet forsvinder bag fingeren, og det ægte foto kommer frem; resten toner væk, når fingeren løftes. Starter fingeren på selve kortet, virker swipe i alle retninger. Vælg kortet igen i kortlisten for at gentage.
 5. **Nulstil:** kortlisten → *Originalen (intet kort)*.
 
 **Vælg kortet før fotoet:** kortet huskes, også når appen lukkes, og lægges på det nyeste foto, så snart appen åbnes. Ved en fast forudsigelse (eller via relæet) kan kortet altså vælges, før fotoet tages. Når appen åbnes, er det allerede klar.
 
-**Uden swipe:** i panelet, *Kortet kommer frem: Med det samme*. Så har billedet kortet, også i miniaturen, før det åbnes.
+**Andre måder** (panelet, *Swipe*): *Fake → ægte* (standard), *Ægte → fake* (billedet viser det ægte foto, og swipet bringer kortet frem) eller *Altid fake* (intet swipe).
 
 **Intet skifter, mens billedet ses.** Et nyt foto, et nyt kort (fx via relæet) eller et bedre fund vises først, når man går væk fra billedet. Foto og kort skiftes altid samlet.
 
@@ -36,7 +36,7 @@ Kortet kan også komme via **relæet** (fx fra Fake Google, Noter+ eller en Genv
 | Område | Indhold |
 |---|---|
 | Billedet | Forhåndsvisning med den fundne ramme (grøn), det valgte kort, *Justér kortets hjørner* (med lup), *Find kortet igen*, *Vis fingre*, *Nulstil* |
-| Kortet | Alle 52 kort (som kortlisten), *Kortet kommer frem* (ved swipe / med det samme), vibration ved valg |
+| Kortet | Alle 52 kort (som kortlisten), *Swipe* (fake → ægte / ægte → fake / altid fake), vibration ved valg |
 | Hvilket foto | *Nyeste* (standard) eller *Valgt* (et bestemt foto fra kamerarullen) |
 | Realisme | Lys, sort-niveau, blødhed, korn, kortets størrelse, bevar fingre, drej kortet |
 | Relæ | Rum-kode, felter, test-afsendelse |

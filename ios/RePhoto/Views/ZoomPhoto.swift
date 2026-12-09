@@ -1,8 +1,8 @@
 // Ét billede i fremviseren, som i Fotos: knib for at zoome ind og ud, dobbelttryk, tryk for knapperne.
 // Billedet med kortet har kortet som et lag ovenpå (`overlayView`); zoomes der ind, følger kortet med.
-// Swipe-afsløring: kortet ligger skjult (maske). Swiper man op eller ned hen over kortet (fingeren må starte over
-// eller under kortet), glider det nye kort frem bag fingeren som en blød kant; når fingeren løftes, toner resten
-// frem. Starter fingeren på kortet, virker swipe i alle retninger. Imens står billedet helt stille: rulning,
+// Swipe over kortet (maske på kortets lag): standard er "erase": det valgte kort (fake) forsvinder bag fingeren som en
+// blød kant, og det ægte foto kommer frem; når fingeren løftes, toner resten væk. "reveal" er omvendt. Swipe op/ned
+// må starte over eller under kortet. Starter fingeren på kortet, virker swipe i alle retninger. Imens står billedet helt stille: rulning,
 // bladring og træk-ned venter, til swipet er udelukket (`holdingCard`).
 import UIKit
 import UIKit.UIGestureRecognizerSubclass
@@ -14,7 +14,7 @@ final class ZoomPhotoUIView: UIScrollView, UIScrollViewDelegate {
 
     var onTap: () -> Void = {}
     var onZoom: (Bool) -> Void = { _ in }
-    /// Kortet er swipet helt frem
+    /// Swipet er færdigt (kortet helt frem / helt væk)
     var onRevealed: () -> Void = {}
     /// En finger er sat på det skjulte kort (billedet må ikke flytte sig)
     var holdingCard: Bool { rub.holding }
@@ -27,7 +27,8 @@ final class ZoomPhotoUIView: UIScrollView, UIScrollViewDelegate {
     private var zoomed = false
 
     // afsløring
-    private var masked = false
+    private var kind = SwipeKind.none
+    private var armed: Bool { kind != .none }
     private let revealMask = CALayer()
     private let wipe = CAGradientLayer()
     private let fill = CALayer()
@@ -79,8 +80,8 @@ final class ZoomPhotoUIView: UIScrollView, UIScrollViewDelegate {
 
     // MARK: Indhold
 
-    /// Sæt billederne. `masked`: kortet ligger skjult og kommer frem ved swipe. Samme billeder igen ændrer intet.
-    func set(base: CGImage?, aspect a: CGFloat, overlay: Overlay?, masked m: Bool = false) {
+    /// Sæt billederne. `swipe`: hvad et swipe over kortet gør. Samme billeder igen ændrer intet.
+    func set(base: CGImage?, aspect a: CGFloat, overlay: Overlay?, swipe m: SwipeKind = .none) {
         if baseView.image?.cgImage !== base { baseView.image = base.map { UIImage(cgImage: $0) } }
         if a != aspect { aspect = a; setNeedsLayout() }
         var fresh = false
@@ -90,11 +91,11 @@ final class ZoomPhotoUIView: UIScrollView, UIScrollViewDelegate {
         }
         let r = overlay?.rect ?? .zero
         if r != overlayRect { overlayRect = r; layoutOverlay(); fresh = true }
-        let mk = m && overlay != nil
-        if mk != masked || (mk && fresh) {
-            masked = mk
+        let mk: SwipeKind = overlay == nil ? .none : m
+        if mk != kind || (mk != .none && fresh) {
+            kind = mk
             resetReveal()
-            overlayView.layer.mask = mk ? revealMask : nil
+            overlayView.layer.mask = mk == .none ? nil : revealMask
         }
     }
 
@@ -133,7 +134,7 @@ final class ZoomPhotoUIView: UIScrollView, UIScrollViewDelegate {
         revealMask.frame = CGRect(origin: .zero, size: f.size)
         fill.frame = revealMask.bounds
         CATransaction.commit()
-        if masked { resetReveal() }
+        if armed { resetReveal() }
     }
 
     /// Billedets egen rulning (zoomet ind) venter, mens en finger er på det skjulte kort
@@ -179,7 +180,7 @@ final class ZoomPhotoUIView: UIScrollView, UIScrollViewDelegate {
 
     /// Hvor starter fingeren? På kortet, i kortets "kolonne" (over/under kortet) eller udenfor.
     private func rubZone(at p: CGPoint) -> RubRecognizer.Zone {
-        guard masked, !finishing, overlayView.image != nil, zoomScale <= 1.01 else { return .none }
+        guard armed, !finishing, overlayView.image != nil, zoomScale <= 1.01 else { return .none }
         let c = convert(p, to: content)
         let f = overlayView.frame
         if f.insetBy(dx: -f.width * 0.08, dy: -f.height * 0.08).contains(c) { return .card }
@@ -199,7 +200,11 @@ final class ZoomPhotoUIView: UIScrollView, UIScrollViewDelegate {
             let ext = vertical ? size.height : size.width
             edge = forward ? -soft / 2 : ext + soft / 2
             swiping = true
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            fill.opacity = 0
             wipe.isHidden = false
+            CATransaction.commit()
             move(to: p)
         case .changed:
             move(to: p)
@@ -237,7 +242,9 @@ final class ZoomPhotoUIView: UIScrollView, UIScrollViewDelegate {
         let ext = vertical ? s.height : s.width
         let k = soft
         let origin: CGFloat, length: CGFloat
-        if forward {
+        // det synlige af kortet: fra start til fingeren (kortet kommer frem) eller fra fingeren til slut (forsvinder)
+        let showsStart = (kind == .reveal) == forward
+        if showsStart {
             origin = -k
             length = max(1, edge + k / 2 + k)
             wipe.colors = [UIColor.black.cgColor, UIColor.black.cgColor, UIColor.clear.cgColor]
@@ -262,9 +269,9 @@ final class ZoomPhotoUIView: UIScrollView, UIScrollViewDelegate {
         CATransaction.commit()
     }
 
-    /// Resten toner frem
+    /// Resten toner frem (reveal) eller væk (erase)
     private func finishReveal() {
-        guard masked, !finishing else { return }
+        guard armed, !finishing else { return }
         finishing = true
         swiping = false
         CATransaction.begin()
@@ -272,21 +279,26 @@ final class ZoomPhotoUIView: UIScrollView, UIScrollViewDelegate {
             guard let self, self.finishing else { return }
             self.onRevealed()
         }
+        let layer: CALayer = kind == .reveal ? fill : wipe
+        let to: Float = kind == .reveal ? 1 : 0
         let a = CABasicAnimation(keyPath: "opacity")
-        a.fromValue = fill.opacity
-        a.toValue = 1
+        a.fromValue = layer.opacity
+        a.toValue = to
         a.duration = 0.28
         a.timingFunction = CAMediaTimingFunction(name: .easeOut)
-        fill.opacity = 1
-        fill.add(a, forKey: "fade")
+        layer.opacity = to
+        layer.add(a, forKey: "fade")
         CATransaction.commit()
     }
 
+    /// Hvile: "reveal" = kortet skjult, "erase" = kortet helt synligt
     private func resetReveal() {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         fill.removeAllAnimations()
-        fill.opacity = 0
+        wipe.removeAllAnimations()
+        fill.opacity = kind == .erase ? 1 : 0
+        wipe.opacity = 1
         wipe.isHidden = true
         CATransaction.commit()
         swiping = false

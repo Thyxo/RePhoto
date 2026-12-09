@@ -22,7 +22,7 @@ Basis og fælles regler: https://github.com/Thyxo/Thyxo (guides/magi.md og guide
 ## Hemmelig styring
 
 - Kortliste: hold 0,5 sek. på titlen "Bibliotek" (52 kort, ét tryk = valgt). Panel: tandhjulet i kortlisten. Nulstil: "Originalen" i kortlisten. (Tryk-koder blev opgivet: panelet var umuligt at ramme.)
-- Kortet vælges, før telefonen vises (liste, panel eller relæ). I fremviseren er der kun ét: swipe med én finger på kortet (indstilling `reveal`: `swipe` standard, `ready` = vises med det samme). Swipe op/ned må starte over eller under kortet (kortets "kolonne"); starter det på kortet, tæller alle retninger. Mens fingeren er sat, står billedet stille (`RubRecognizer.holding` blokerer rulning, bladring og træk-ned). Afsløringen er en blød kant, der følger fingeren (`wipe`).
+- Kortet vælges, før telefonen vises (liste, panel eller relæ). I fremviseren er der kun ét: swipe med én finger over kortet. Brugeren vil have **fake først, ægte efter swipe**: `reveal` = `swipe` (standard, `SwipeKind.erase`: det valgte kort vises og forsvinder ved swipe), `swipeIn` (ægte → fake, `.reveal`), `ready` (altid fake). Et kortvalg gør klar igen (`revealed = false`). Swipe op/ned må starte over eller under kortet (kortets "kolonne"); starter det på kortet, tæller alle retninger. Mens fingeren er sat, står billedet stille (`RubRecognizer.holding` blokerer rulning, bladring og træk-ned). Kanten er blød og følger fingeren (`wipe`).
 
 ## Nemme at ødelægge
 

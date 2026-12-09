@@ -12,7 +12,7 @@ struct Tile {
 
 @MainActor @Observable
 final class AppState {
-    var s = Settings.load() { didSet { if s != oldValue { s.save(); trick.setSwipe(s.reveal == "swipe") } } }
+    var s = Settings.load() { didSet { if s != oldValue { s.save(); trick.setMode(s.reveal) } } }
 
     var tiles: [Tile] = []
     var dates: [Date] = []
@@ -49,7 +49,7 @@ final class AppState {
     func start() async {
         guard !started else { return }
         started = true
-        trick.setSwipe(s.reveal == "swipe")
+        trick.setMode(s.reveal)
         if s.seed == 0 { s.seed = UInt64.random(in: 1...UInt64.max / 2) }
         ImageStore.shared.preloadSmall()
         if RealPhotos.shared.undetermined { _ = await RealPhotos.shared.requestAccess() }

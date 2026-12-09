@@ -4,10 +4,14 @@
 //
 // Det, gitteret og fremviseren viser, er `view`: et færdigt sæt (foto + kort), der skiftes på én gang, så et nyt
 // foto aldrig vises med det gamle fotos kort. Står fremviseren på billedet, ændres det synlige ikke, før man går
-// væk fra det (`setViewing`). Med swipe-afsløring viser billedet originalen, til man swiper på kortet.
+// væk fra det (`setViewing`). Standard (`reveal` = swipe): billedet viser det valgte kort (fake), og swiper man over
+// kortet, forsvinder det, og det ægte foto kommer frem. `swipeIn` er omvendt; `ready` viser kortet hele tiden.
 import Photos
 import SwiftUI
 import UIKit
+
+/// Hvad et swipe over kortet gør
+enum SwipeKind { case none, reveal, erase }   // intet / kortet kommer frem / kortet forsvinder
 
 /// Det der vises: fotoet og (måske) kortet ovenpå
 struct TrickView {
@@ -17,14 +21,14 @@ struct TrickView {
     var aspect: CGFloat
     var overlay: Overlay?
     var card: Card?
-    /// kortet ligger klar, men skjult, til man swiper på det
-    var masked: Bool
+    /// swipe: kortet er skjult og kommer frem (reveal), eller vises og forsvinder (erase)
+    var swipe: SwipeKind
     var small: CGImage?
     var big: CGImage?
 
     /// Det man ser på siden med `src` (tom = fotoet som det er)
     func visible(_ s: Int32) -> String {
-        guard s == src, overlay != nil, !masked else { return "" }
+        guard s == src, overlay != nil, swipe != .reveal else { return "" }
         return assetID + "|" + (card?.code ?? "?")
     }
 }
@@ -50,10 +54,10 @@ final class Trick {
     private(set) var overlayCard: Card?
     /// Det valgte kort er tegnet på fotoet
     var shown: Bool { current != nil && overlay != nil && overlayCard == current }
-    /// Kortet er swipet frem (nulstilles ved nyt foto, nyt kort og panik)
+    /// Der er swipet (nulstilles ved nyt foto, kortvalg og panik)
     private(set) var revealed = false
-    /// Afsløring: swipe på kortet (true) eller kortet vises med det samme
-    private(set) var swipe = true
+    /// swipe (fake → ægte) | swipeIn (ægte → fake) | ready (fake hele tiden)
+    private(set) var mode = "swipe"
     /// Hvor meget af kortet fingre o.l. dækker (0…1), og om det gamle kort er en bagside
     var fingerShare = 0.0
     var oldIsBack = false
@@ -79,7 +83,7 @@ final class Trick {
 
     var ready: Bool { comp != nil && (status == .found || status == .guessed) }
     /// Kortet ligger klar og venter på swipe
-    var waitingForSwipe: Bool { swipe && shown && !revealed }
+    var waitingForSwipe: Bool { mode != "ready" && shown && !revealed }
 
     // MARK: Forbered
 
@@ -155,7 +159,7 @@ final class Trick {
 
     /// Vis dette kort (nil = originalen)
     func setCurrent(_ card: Card?, s: Settings) {
-        if card != current { revealed = false }
+        revealed = false        // et kortvalg gør klar til et nyt swipe
         current = card
         Self.saveCard(card)
         renderJob += 1
@@ -191,13 +195,14 @@ final class Trick {
         setCurrent(current, s: s)
     }
 
-    func setSwipe(_ on: Bool) {
-        guard on != swipe else { return }
-        swipe = on
+    func setMode(_ m: String) {
+        guard m != mode else { return }
+        mode = m
+        revealed = false
         publish()
     }
 
-    /// Kortet er swipet frem i fremviseren (det ses allerede)
+    /// Der er swipet i fremviseren (det ses allerede)
     func revealDone() {
         guard !revealed else { return }
         revealed = true
@@ -214,8 +219,18 @@ final class Trick {
 
     private func make() -> TrickView? {
         guard let src, let assetID, let base else { return nil }
-        return TrickView(src: src, assetID: assetID, base: base, aspect: aspect, overlay: overlay, card: overlayCard,
-                         masked: swipe && !revealed, small: baseSmall, big: baseBig)
+        var ov = overlay
+        let kind: SwipeKind
+        switch mode {
+        case "ready": kind = .none
+        case "swipeIn": kind = revealed ? .none : .reveal
+        default:
+            // fake → ægte: efter swipet er det det ægte foto
+            kind = revealed ? .none : .erase
+            if revealed { ov = nil }
+        }
+        return TrickView(src: src, assetID: assetID, base: base, aspect: aspect, overlay: ov,
+                         card: ov == nil ? nil : overlayCard, swipe: kind, small: baseSmall, big: baseBig)
     }
 
     /// Vis det nye sæt på én gang. Står fremviseren på billedet, og ville det se anderledes ud, venter det.
@@ -273,7 +288,7 @@ final class Trick {
 
     private func updateThumbs(old: TrickView?) {
         let v = view
-        if let v, v.overlay != nil, !v.masked, let bs = v.small, let bb = v.big {
+        if let v, v.overlay != nil, v.swipe != .reveal, let bs = v.small, let bb = v.big {
             TrickThumbs.shared.set(src: v.src, small: Compositor.compose(base: bs, overlay: v.overlay, maxPx: 220),
                                    big: Compositor.compose(base: bb, overlay: v.overlay, maxPx: 640))
         } else {

@@ -84,7 +84,8 @@ struct CardList: View {
         case .found:
             if t.current == nil { return "Kortet er fundet" }
             if !t.shown { return "Tegner kortet …" }
-            return t.waitingForSwipe ? "Klar – swipe op eller ned over kortet" : "Klar"
+            if t.waitingForSwipe { return "Klar – swipe over kortet" }
+            return t.revealed && t.mode != "ready" ? "Swipet (vælg kortet igen for at gentage)" : "Klar"
         }
     }
 }

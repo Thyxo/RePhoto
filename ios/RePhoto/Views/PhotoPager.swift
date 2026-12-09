@@ -1,7 +1,7 @@
 // Siderne i fremviseren (UIKit, som Fotos selv): bladr vandret, zoom på hver side, træk ned for at lukke.
 // En zoomet side ruller selv, til kanten er nået, og så bladres der videre (indlejrede UIScrollViews).
-// Billedet med kortet: fotoet + kortet som lag ovenpå (Trick.view). Med swipe-afsløring ligger kortet skjult, og
-// sætter man fingeren på kortet, står billedet stille (ingen bladring eller træk-ned), mens man swiper.
+// Billedet med kortet: fotoet + kortet som lag ovenpå (Trick.view). Swipes der over kortet, står billedet stille
+// (ingen bladring eller træk-ned), mens kortet forsvinder (fake → ægte) eller kommer frem.
 import SwiftUI
 import UIKit
 
@@ -92,7 +92,7 @@ struct PhotoPager: UIViewRepresentable {
             z.onRevealed = { app.trick.revealDone() }
             if let v = app.trick.view, v.src == src {
                 cell.show(src: src, trick: true)
-                z.set(base: v.base, aspect: v.aspect, overlay: v.overlay, masked: v.masked)
+                z.set(base: v.base, aspect: v.aspect, overlay: v.overlay, swipe: v.swipe)
             } else {
                 cell.show(src: src, trick: false)
             }

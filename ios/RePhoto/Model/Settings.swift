@@ -11,7 +11,7 @@ struct Settings: Codable, Equatable {
     // Billedet med kortet
     var source = "latest"         // latest (nyeste foto) | pinned (valgt i panelet)
     var pinnedID = ""             // PHAsset.localIdentifier for det valgte foto
-    var reveal = "swipe"          // swipe (kortet kommer frem, når man swiper på det i fremviseren) | ready (vises med det samme)
+    var reveal = "swipe"          // swipe (fake → ægte: kortet forsvinder ved swipe) | swipeIn (ægte → fake) | ready (fake hele tiden)
     var deck = "red"              // bagside, når et kort skal vises med bagsiden op: red | blue
 
     // Kortlisten
