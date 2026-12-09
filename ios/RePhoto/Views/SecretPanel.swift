@@ -1,4 +1,4 @@
-// Hemmeligt panel (5 hurtige tryk på "Bibliotek"): billedet, kortet, realisme, relæ og biblioteket.
+// Hemmeligt panel (tandhjulet i kortlisten): billedet, kortet, realisme, relæ og biblioteket.
 import PhotosUI
 import SwiftUI
 
@@ -62,7 +62,7 @@ struct SecretPanel: View {
                     }
                     Toggle("Lille vibration ved valg", isOn: $app.s.haptics)
                 } header: { Text("Kortet") } footer: {
-                    Text("Hurtigere: 3 hurtige tryk på \"Bibliotek\" åbner kortlisten. Kortet huskes og lægges også på et foto, der tages bagefter. Ved swipe: billedet viser originalen, til du swiper med én finger hen over kortet (billedet står stille imens). Hold 1 sek. på \"Bibliotek\" = originalen igen.")
+                    Text("Hurtigere: hold 0,5 sek. på \"Bibliotek\" = kortlisten. Kortet huskes og lægges også på et foto, der tages bagefter. Ved swipe: billedet viser originalen, til du swiper op eller ned over kortet (billedet står stille imens). \"Originalen\" i kortlisten = nulstil.")
                 }
 
                 // MARK: Kilde

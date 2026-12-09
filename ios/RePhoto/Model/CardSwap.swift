@@ -35,6 +35,7 @@ enum SRGB {
 }
 
 final class CardSwap: @unchecked Sendable {
+    nonisolated(unsafe) static var debug = false
     struct Params: Equatable {
         var brightness: Float = 1     // gange det målte lys
         var black: Float = 1          // gange det målte sort-niveau
@@ -417,13 +418,18 @@ final class CardSwap: @unchecked Sendable {
         // 7) det der ligger over kortet: ikke-hvidt, forbundet med kanten, og ikke tryk
         // tryk: sort (mørkt i alle kanaler) eller rent rødt / blåt i forhold til det hvide. Hud er rødlig, men
         // har langt mere grønt (G/R ≈ 0,4–0,5 mod trykkets ≈ 0,15).
-        func inkLike(_ i: Int, _ redG: Float) -> Bool {
+        func inkLike(_ i: Int, _ redG: Float, _ black: Bool) -> Bool {
             let r = orig[i * 3] / max(1e-4, shade[i * 3]), g = orig[i * 3 + 1] / max(1e-4, shade[i * 3 + 1])
             let b = orig[i * 3 + 2] / max(1e-4, shade[i * 3 + 2])
             let hi = max(r, max(g, b))
-            if hi < 0.22 { return true }
+            // sort (kun hvis kortet har sort tryk: ellers er det fingerens skygge)
+            if hi < 0.22 { return black }
+            // rødt
             if r > 0.12 && g < redG * r && b < 0.4 * r { return true }
-            if b > 0.2 && r < 0.35 * b && g < 0.55 * b { return true }
+            // blåt (billedkortenes blå, også den lyse, bløde kant af en tynd blå streg)
+            if b > 0.15 && r < 0.6 * b && g < 0.8 * b { return true }
+            // guld/gult (billedkort); hud har langt mere blåt i forhold til grønt
+            if r > 0.3 && g > 0.55 * r && b < 0.45 * g { return true }
             return false
         }
         // En bagside: fingre findes på hudfarven
@@ -436,13 +442,13 @@ final class CardSwap: @unchecked Sendable {
         }
         // Fingeren findes to gange: først med en løs grænse for rødt tryk, så med kortets eget røde (målt væk
         // fra fingeren). Rød hud ved neglene ligner ellers rødt tryk, og på et kort uden rødt findes intet rødt tryk.
-        func occluder(redG: Float) -> (grown: [Bool], preInk: [Bool]) {
+        func occluder(redG: Float, black: Bool) -> (grown: [Bool], preInk: [Bool]) {
             var occl = [Bool](repeating: false, count: n)
             var queue: [Int] = []
             queue.reserveCapacity(n / 8)
             // tæt på trykket (≈ 1 % af kortet) og lyst = trykkets bløde kant og farvestøj fra JPEG, ikke en finger
             var preInk = [Bool](repeating: false, count: n)
-            for i in 0..<n where inCard[i] && !raw[i] && inkLike(i, redG) { preInk[i] = true }
+            for i in 0..<n where inCard[i] && !raw[i] && inkLike(i, redG, black) { preInk[i] = true }
             let nearInk = Self.dilate(preInk, rw, rh, max(3, cw / 90))
 
             func floods(_ j: Int) -> Bool {
@@ -464,6 +470,14 @@ final class CardSwap: @unchecked Sendable {
                         queue.append(j)
                     }
                 }
+            }
+            // Tynde striber ved trykket er ikke en finger: fingeren "løber" ellers ud langs trykkets bløde kant (et
+            // hjertes omrids, en tynd ramme-streg) og efterlader en streg af det gamle tryk
+            if !cover {
+                let r = max(2, cw / 220)
+                let opened = Self.dilate(Self.erode(occl, rw, rh, r), rw, rh, r + 1)
+                let nearInk2 = Self.dilate(preInk, rw, rh, max(4, cw / 60))
+                for i in 0..<n where occl[i] && nearInk2[i] && !opened[i] && dist[i] > b1 { occl[i] = false }
             }
             // huller i fingeren (pixels der ikke kan nås fra kortets hvide uden at krydse fingeren) hører til fingeren
             var reach = [Bool](repeating: false, count: n)
@@ -521,7 +535,7 @@ final class CardSwap: @unchecked Sendable {
             }
             return (grown, preInk)
         }
-        var (grown, preInk) = occluder(redG: 0.36)
+        var (grown, preInk) = occluder(redG: 0.36, black: true)
 
         // (ikke tæt på fingeren: hud ligner rødt tryk og ville give sort et grønt skær)
         let nearFinger = Self.dilate(grown, rw, rh, 4)
@@ -535,11 +549,14 @@ final class CardSwap: @unchecked Sendable {
             if hi < 0.22 { blacks.append((c.x + c.y + c.z) / 3) }
             else if c.x > 0.12 && c.y < 0.25 * c.x && c.z < 0.3 * c.x { reds.append(c) }
         }
+        if Self.debug { print("kalibrering rød", reds.count, "sort", blacks.count) }
         if reds.count > 150 {
             let med = SIMD3(Self.percentile(reds.map(\.x), 0.5), Self.percentile(reds.map(\.y), 0.5), Self.percentile(reds.map(\.z), 0.5))
             redInk = med
         }
-        if blacks.count > 150 {
+        // sort tryk findes kun, hvis der er en del af det (få "sorte" pixels på et rødt kort = fingerens skygge)
+        let hasBlack = blacks.count > 150 && blacks.count > reds.count / 10
+        if hasBlack {
             blackLevel = max(0.015, min(0.3, Self.percentile(blacks, 0.5)))
         } else if let r = redInk {
             // rødt tryk tager grønt og blåt næsten lige så godt som sort
@@ -547,7 +564,39 @@ final class CardSwap: @unchecked Sendable {
         }
         if !cover {
             let redG = redInk.map { max(0.12, min(0.36, 1.7 * $0.y / max(1e-4, $0.x))) } ?? 0
-            (grown, preInk) = occluder(redG: redG)
+            (grown, preInk) = occluder(redG: redG, black: hasBlack || redInk == nil)
+        }
+        // Skygge på papiret (fra fingeren): papir med samme farve, bare mørkere. Den hører ikke til fingeren: det nye
+        // kort tegnes med samme skygge (S = det mørkere papir) i stedet for at blive skåret af.
+        if !cover {
+            var shadowPx = [Bool](repeating: false, count: n)
+            for i in 0..<n where grown[i] && dist[i] > b1 && !preInk[i] {
+                let r = orig[i * 3] / max(1e-4, shade[i * 3]), g = orig[i * 3 + 1] / max(1e-4, shade[i * 3 + 1])
+                let b = orig[i * 3 + 2] / max(1e-4, shade[i * 3 + 2])
+                let hi = max(r, max(g, b)), lo = min(r, min(g, b))
+                if hi < 0.95 && lo > 0.12 && hi < 1.15 * lo && !skinLike(i) { shadowPx[i] = true }
+            }
+            // kun sammenhængende skygge (ikke enkelte pixels i fingeren)
+            shadowPx = Self.dilate(Self.erode(shadowPx, rw, rh, 2), rw, rh, 2).enumerated().map { $1 && shadowPx[$0] }
+            var count = 0
+            let rad = 3
+            for i in 0..<n where shadowPx[i] {
+                count += 1
+                let x = i % rw, y = i / rw
+                var acc = SIMD3<Float>(0, 0, 0), wsum: Float = 0
+                for yy in max(0, y - rad)...min(rh - 1, y + rad) {
+                    for xx in max(0, x - rad)...min(rw - 1, x + rad) {
+                        let j = yy * rw + xx
+                        guard shadowPx[j] else { continue }
+                        acc += SIMD3(orig[j * 3], orig[j * 3 + 1], orig[j * 3 + 2])
+                        wsum += 1
+                    }
+                }
+                let m = acc / max(1, wsum)
+                shade[i * 3] = m.x; shade[i * 3 + 1] = m.y; shade[i * 3 + 2] = m.z
+                grown[i] = false
+            }
+            if Self.debug { print("skygge på papiret", count) }
         }
         // ikke kortets yderkant med (den tæller ikke som finger)
         fingerPixels = 0

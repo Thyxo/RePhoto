@@ -11,6 +11,7 @@ var t = Date()
 var q: [P2]
 if a[4] == "auto" {
     // find kortet selv (som appen gør uden Vision)
+    CardSwap.debug = ProcessInfo.processInfo.environment["CSDEBUG"] != nil
     CardFinder.debug = ProcessInfo.processInfo.environment["CFDEBUG"] != nil
     let found = CardFinder.find(photo)
     print(String(format: "find %.0f ms", Date().timeIntervalSince(t) * 1000))

@@ -24,7 +24,6 @@ struct MainTabs: View {
 struct LibraryScreen: View {
     @Environment(AppState.self) private var app
     @State private var selecting = false
-    @State private var taps: [Date] = []
 
     var body: some View {
         ZStack(alignment: .top) {
@@ -41,8 +40,7 @@ struct LibraryScreen: View {
                     .font(.system(size: 35, weight: .bold))
                     .foregroundStyle(.white)
                     .contentShape(Rectangle())
-                    .onTapGesture { secretTap() }
-                    .onLongPressGesture(minimumDuration: 1) { app.panic() }
+                    .onLongPressGesture(minimumDuration: 0.5) { app.cardListOpen = true }
                 Text(app.subtitle.isEmpty ? " " : app.subtitle)
                     .font(.system(size: 15, weight: .semibold))
                     .foregroundStyle(.white)
@@ -86,21 +84,6 @@ struct LibraryScreen: View {
         .padding(.leading, 16)
         .padding(.trailing, 16)
         .padding(.top, 2)
-    }
-
-    /// Hurtige tryk på titlen: 3 = kortlisten, 5 = hemmeligt panel. Hold 1 sek. = panik (originalen igen).
-    /// Antallet afgøres, når der ikke er trykket i 0,45 sek.
-    private func secretTap() {
-        let now = Date()
-        taps = taps.filter { now.timeIntervalSince($0) < 0.6 } + [now]
-        let n = taps.count
-        if n >= 5 { taps = []; app.secretOpen = true; return }
-        let mark = now
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) {
-            guard taps.last == mark else { return }
-            taps = []
-            if n >= 3 { app.cardListOpen = true }
-        }
     }
 }
 

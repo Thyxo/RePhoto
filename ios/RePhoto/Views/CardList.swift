@@ -1,10 +1,12 @@
-// Den skjulte kortliste (3 hurtige tryk på "Bibliotek"): alle 52 kort, ét tryk = valgt, og listen lukker.
+// Den skjulte kortliste (hold 0,5 sek. på "Bibliotek"): alle 52 kort, ét tryk = valgt, og listen lukker.
 // Bruges uset, før telefonen vises. Øverst ses fotoet med kortet, så man kan se, at kortet er fundet.
+// Tandhjulet åbner indstillingerne (det hemmelige panel).
 import SwiftUI
 
 struct CardList: View {
     @Environment(AppState.self) private var app
     @Environment(\.dismiss) private var dismiss
+    @State private var settings = false
 
     private let suits: [Suit] = [.spades, .hearts, .clubs, .diamonds]
 
@@ -20,6 +22,11 @@ struct CardList: View {
                     Text("Kort: \(t.current?.label ?? "originalen")").font(.system(size: 13)).foregroundStyle(.secondary)
                 }
                 Spacer()
+                Button { settings = true } label: {
+                    Image(systemName: "gearshape.fill")
+                        .font(.system(size: 20))
+                        .frame(width: 40, height: 40)
+                }
                 Button("Luk") { dismiss() }
                     .font(.system(size: 16, weight: .medium))
             }
@@ -59,6 +66,7 @@ struct CardList: View {
         .padding(.vertical, 8)
         .background(Color.black.ignoresSafeArea())
         .preferredColorScheme(.dark)
+        .sheet(isPresented: $settings) { SecretPanel() }
     }
 
     private func pick(_ c: Card?) {
@@ -76,7 +84,7 @@ struct CardList: View {
         case .found:
             if t.current == nil { return "Kortet er fundet" }
             if !t.shown { return "Tegner kortet …" }
-            return t.waitingForSwipe ? "Klar – swipe på kortet" : "Klar"
+            return t.waitingForSwipe ? "Klar – swipe op eller ned over kortet" : "Klar"
         }
     }
 }

@@ -21,8 +21,8 @@ Basis og fælles regler: https://github.com/Thyxo/Thyxo (guides/magi.md og guide
 
 ## Hemmelig styring
 
-- Kortliste: 3 hurtige tryk på titlen "Bibliotek" (52 kort, ét tryk = valgt). Panel: 5 hurtige tryk. Panik: hold 1 sek. på "Bibliotek" (originalen igen).
-- Kortet vælges, før telefonen vises (liste, panel eller relæ). I fremviseren er der kun ét: swipe med én finger på kortet (indstilling `reveal`: `swipe` standard, `ready` = vises med det samme). Mens fingeren er på det skjulte kort, står billedet stille (`RubRecognizer.holding` blokerer rulning, bladring og træk-ned).
+- Kortliste: hold 0,5 sek. på titlen "Bibliotek" (52 kort, ét tryk = valgt). Panel: tandhjulet i kortlisten. Nulstil: "Originalen" i kortlisten. (Tryk-koder blev opgivet: panelet var umuligt at ramme.)
+- Kortet vælges, før telefonen vises (liste, panel eller relæ). I fremviseren er der kun ét: swipe med én finger på kortet (indstilling `reveal`: `swipe` standard, `ready` = vises med det samme). Swipe op/ned må starte over eller under kortet (kortets "kolonne"); starter det på kortet, tæller alle retninger. Mens fingeren er sat, står billedet stille (`RubRecognizer.holding` blokerer rulning, bladring og træk-ned). Afsløringen er en blød kant, der følger fingeren (`wipe`).
 
 ## Nemme at ødelægge
 
@@ -34,5 +34,7 @@ Basis og fælles regler: https://github.com/Thyxo/Thyxo (guides/magi.md og guide
 - Kopier gemt fra panelet huskes (`RealPhotos.copies`) og vælges aldrig som billedet med kortet.
 - Miniaturen af billedet med kortet kommer fra `TrickThumbs` (ImageStore spørger den først). Gitteret genindlæser via `trick.rev` + `trick.staleSrcs`.
 - Gitter og fremviser viser kun `Trick.view` (foto + kort + `masked`), som skiftes samlet i `publish()`. `prepare` analyserer fotoet og tegner kortet i ét stræk. Står fremviseren på billedet (`setViewing`), og ville det se anderledes ud, venter ændringen. Brugeren kræver: intet må skifte, mens billedet ses.
+- `CardFinder.score`: kontrast er lys **eller** farvemætning (lys hud over kortet er lige så lys som papiret) og kortets mål (0,58–0,84). Smelter kortet sammen med noget lyst, prøves kortets mål fra hver ende (`trimmed`). Billedkort med en finger over kanten godtages på det konvekse hylster.
+- `CardSwap`: sort tryk tæller kun, hvis kortet har sort (ellers er det fingerens skygge); guld og lyseblåt er også tryk; tynde striber af "finger" ved trykket fjernes; neutral skygge på papiret bliver papir med lavere S, så det nye tryk går ind under skyggen.
 - `CardSwap`: papir tæt på det gamle tryk (skarpheds-glorie, ≈ 1,5 % af kortet) bruges hverken til skygge-kortet eller som støj; dér lånes korn fra hvidt papir længere væk (`donor`).
 - Ikonet (`AppIcon.appiconset/icon-1024.png`, `icons/icon-512.png`) er Mosaiks. Generér det aldrig på ny uden at blive bedt om det.

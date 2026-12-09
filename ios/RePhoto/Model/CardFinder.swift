@@ -83,20 +83,30 @@ enum CardFinder {
                 // for lille (under 0,4 % af billedet) eller rører kanten (væg, loft)
                 if debug && pix.count > n / 250 { print("komp", t, cut, pix.count, touches) }
                 guard pix.count > n / 250, !touches else { continue }
-                guard let r = minAreaRect(pix.map { P2(Double($0 % s.w) + 0.5, Double($0 / s.w) + 0.5) }) else { continue }
-                let rectArea = (r[1] - r[0]).length * (r[3] - r[0]).length
+                let pts = pix.map { P2(Double($0 % s.w) + 0.5, Double($0 / s.w) + 0.5) }
+                guard let r = minAreaRect(pts) else { continue }
                 let a = (r[1] - r[0]).length, b = (r[3] - r[0]).length
+                let rectArea = a * b
+                guard rectArea > 0 else { continue }
                 let aspect = min(a, b) / max(a, b)
-                if debug { print("  aspect", aspect, "fill", Double(filledArea(pix, s.w, s.h)) / rectArea, r.map { "\(Int($0.x)),\(Int($0.y))" }) }
-                guard aspect > 0.55, aspect < 0.88, rectArea > 0 else { continue }
-                // fyld: hullerne (pips, billedet) tæller med; et kort med en finger i hjørnet ≈ 0,85–0,95, men et billedkort
-                // med en finger over kanten har åbne huller (≈ 0,55)
+                // fyld: hullerne (pips, billedet) tæller med; et kort med en finger i hjørnet ≈ 0,85–0,95. Et billedkort
+                // med en finger over den hvide kant har et åbent hul, men dets omrids (konvekse hylster) er stadig fyldt.
                 let fill = Double(filledArea(pix, s.w, s.h)) / rectArea
-                guard fill > 0.5 else { continue }
-                let q = r.map { P2(($0.x) * s.scale, ($0.y) * s.scale) }
-                guard let card = cardOrder(q) else { continue }
-                let sc = score(s, quad: card) * min(1, 0.4 + fill * 0.7)
-                found.append((card, sc))
+                let hull = area(convexHull(pts)) / rectArea
+                if debug { print("  aspect", aspect, "fill", fill, "hull", hull, r.map { "\(Int($0.x)),\(Int($0.y))" }) }
+                guard fill > 0.5 || hull > 0.88 else { continue }
+                let f = max(fill, min(0.9, hull * 0.9))
+                // kortet kan være smeltet sammen med noget lyst ved siden af (et lyst ansigt over kanten): så prøves
+                // også kortets egne mål, fra hver ende af den for lange side
+                var rects: [[P2]] = []
+                if aspect > 0.55 && aspect < 0.88 { rects.append(r) }
+                if aspect < 0.66 || aspect > 0.8 { rects += trimmed(r) }
+                for rr in rects {
+                    let q = rr.map { P2(($0.x) * s.scale, ($0.y) * s.scale) }
+                    guard let card = cardOrder(q) else { continue }
+                    let sc = score(s, quad: card) * min(1, 0.4 + f * 0.7)
+                    found.append((card, sc))
+                }
             }
         }
         return rank(found)
@@ -120,8 +130,39 @@ enum CardFinder {
 
     static func area(_ q: [P2]) -> Double {
         var a = 0.0
-        for i in 0..<4 { let j = (i + 1) % 4; a += q[i].x * q[j].y - q[j].x * q[i].y }
+        for i in 0..<q.count { let j = (i + 1) % q.count; a += q[i].x * q[j].y - q[j].x * q[i].y }
         return abs(a) / 2
+    }
+
+    /// Et rektangel med forkerte mål skåret til kortets (63 × 88): den for lange side afkortes fra hver ende
+    static func trimmed(_ r: [P2]) -> [[P2]] {
+        let u = r[1] - r[0], v = r[3] - r[0]
+        let lu = u.length, lv = v.length
+        guard lu > 0, lv > 0 else { return [] }
+        // (lang side, kort side) og hvilken der skal afkortes
+        let (longIsU, long, short) = lu >= lv ? (true, lu, lv) : (false, lv, lu)
+        let aspect = short / long
+        var out: [[P2]] = []
+        if aspect < 0.66 {
+            // for aflang: afkort den lange side til short / 0,7
+            let nl = short / 0.7
+            let d = (longIsU ? u : v) * (1 / long)
+            for off in [0.0, long - nl] {
+                let o = r[0] + d * off
+                let other = longIsU ? v : u
+                out.append([o, o + d * nl, o + d * nl + other, o + other])
+            }
+        } else if aspect > 0.8 {
+            // for bred: afkort den korte side til long × 0,7
+            let ns = long * 0.7
+            let d = (longIsU ? v : u) * (1 / short)
+            let along = longIsU ? u : v
+            for off in [0.0, short - ns] {
+                let o = r[0] + d * off
+                out.append([o, o + along, o + along + d * ns, o + d * ns])
+            }
+        }
+        return out
     }
 
     /// Ligger alle `inner`s hjørner inden for `outer` (gjort `slack` større)?
@@ -147,14 +188,15 @@ enum CardFinder {
         let gw = 60, gh = 84
         let rc = [P2(0, 0), P2(Double(gw), 0), P2(Double(gw), Double(gh)), P2(0, Double(gh))]
         guard let h = Homography.map(rc, sq) else { return 0 }
-        func at(_ u: Double, _ v: Double) -> Float? {
+        func at(_ u: Double, _ v: Double) -> Int? {
             let p = h.apply(P2(u, v))
             let x = Int(p.x), y = Int(p.y)
             guard x >= 0, y >= 0, x < s.w, y < s.h else { return nil }
-            return s.L[y * s.w + x]
+            return y * s.w + x
         }
-        // indre rand (3–6 % inde) og ydre rand (4–8 % ude), hver kant for sig
+        // indre rand (3–6 % inde) og ydre rand (4–8 % ude), hver kant for sig (lys og farvemætning)
         var inner = [[Float]](repeating: [], count: 4), outer = [[Float]](repeating: [], count: 4)
+        var innerS = [[Float]](repeating: [], count: 4), outerS = [[Float]](repeating: [], count: 4)
         for k in 0..<120 {
             let t = (Double(k) + 0.5) / 120
             for (d, isIn) in [(0.035, true), (0.06, true), (-0.04, false), (-0.08, false)] {
@@ -162,7 +204,10 @@ enum CardFinder {
                 let pts = [P2(t * Double(gw), dy), P2(t * Double(gw), Double(gh) - dy),
                            P2(dx, t * Double(gh)), P2(Double(gw) - dx, t * Double(gh))]
                 for (e, p) in pts.enumerated() {
-                    if let v = at(p.x, p.y) { if isIn { inner[e].append(v) } else { outer[e].append(v) } }
+                    if let i = at(p.x, p.y) {
+                        if isIn { inner[e].append(s.L[i]); innerS[e].append(s.S[i]) }
+                        else { outer[e].append(s.L[i]); outerS[e].append(s.S[i]) }
+                    }
                 }
             }
         }
@@ -179,7 +224,10 @@ enum CardFinder {
             bright += Double(inner[e].filter { $0 > 0.8 * r }.count) / Double(inner[e].count) / 4
             let im = CardSwap.percentile(inner[e], 0.5)
             let om = outer[e].count > 20 ? CardSwap.percentile(outer[e], 0.5) : im
-            contrasts.append(Double(abs(im - om) / max(0.05, im)))
+            // hud kan være lige så lys som kortet, men den har farve: mætningen skiller dem
+            let isat = CardSwap.percentile(innerS[e], 0.5)
+            let osat = outerS[e].count > 20 ? CardSwap.percentile(outerS[e], 0.5) : isat
+            contrasts.append(max(Double(abs(im - om) / max(0.05, im)), 1.5 * Double(max(0, osat - isat))))
         }
         // en kant uden kontrast = firkanten ligger inde i noget lyst (det halve kort, en pip-ramme). En finger
         // dækker sjældent over halvdelen af en kant, så medianen ser stadig kortets kant.
@@ -191,7 +239,13 @@ enum CardFinder {
         let size = min(1, (frac / 0.03).squareRoot())
         // lyst nok: kortets hvide er blandt det lyseste i billedet
         let lum = Double(min(1, ref / max(0.2, CardSwap.percentile(s.L, 0.95))))
-        return pow(bright, 2) * (0.25 + min(1, contrast * 4)) / 1.25 * size * lum
+        // kortets mål: 63 × 88 (0,72) eller bridge 57 × 89 (0,64); skævt set lidt mere eller mindre
+        let qw = ((sq[1] - sq[0]).length + (sq[2] - sq[3]).length) / 2
+        let qh = ((sq[3] - sq[0]).length + (sq[2] - sq[1]).length) / 2
+        let asp = min(qw, qh) / max(1e-6, max(qw, qh))
+        let shape = max(0, 1 - max(0, 0.58 - asp, asp - 0.84) / 0.05)
+        if debug { print("    score", q.map { "\(Int($0.x)),\(Int($0.y))" }, "bright", bright, "kontrast", contrasts, "size", size, "lum", lum, "shape", shape) }
+        return pow(bright, 2) * (0.25 + min(1, contrast * 4)) / 1.25 * size * lum * shape
     }
 
     // MARK: Hjælpere

@@ -1,8 +1,9 @@
 // Ét billede i fremviseren, som i Fotos: knib for at zoome ind og ud, dobbelttryk, tryk for knapperne.
 // Billedet med kortet har kortet som et lag ovenpå (`overlayView`); zoomes der ind, følger kortet med.
-// Swipe-afsløring: kortet ligger skjult (maske). Swiper man med én finger på kortet, kommer det frem under
-// fingeren, og når fingeren løftes, toner resten frem. Imens står billedet helt stille: rulning, bladring og
-// træk-ned venter på, at swipet er udelukket (`holdingCard`).
+// Swipe-afsløring: kortet ligger skjult (maske). Swiper man op eller ned hen over kortet (fingeren må starte over
+// eller under kortet), glider det nye kort frem bag fingeren som en blød kant; når fingeren løftes, toner resten
+// frem. Starter fingeren på kortet, virker swipe i alle retninger. Imens står billedet helt stille: rulning,
+// bladring og træk-ned venter, til swipet er udelukket (`holdingCard`).
 import UIKit
 import UIKit.UIGestureRecognizerSubclass
 
@@ -28,12 +29,12 @@ final class ZoomPhotoUIView: UIScrollView, UIScrollViewDelegate {
     // afsløring
     private var masked = false
     private let revealMask = CALayer()
-    private let strokes = CAShapeLayer()
+    private let wipe = CAGradientLayer()
     private let fill = CALayer()
-    private var path = UIBezierPath()
-    private var lastPoint: CGPoint?
-    private var grid: [CGPoint] = []
-    private var covered: [Bool] = []
+    private var vertical = true      // swipets akse
+    private var forward = true       // ned/højre (true) eller op/venstre
+    private var edge: CGFloat = 0    // hvor langt kortet er kommet frem (overlayets koordinater)
+    private var swiping = false
     private var finishing = false
     private let rub = RubRecognizer(target: nil, action: nil)
     private let rubDelegate = RubDelegate()
@@ -63,21 +64,15 @@ final class ZoomPhotoUIView: UIScrollView, UIScrollViewDelegate {
         single.require(toFail: dbl)
         addGestureRecognizer(single)
 
-        strokes.fillColor = nil
-        strokes.strokeColor = UIColor.black.cgColor
-        strokes.lineCap = .round
-        strokes.lineJoin = .round
-        strokes.shadowColor = UIColor.black.cgColor
-        strokes.shadowOpacity = 1
-        strokes.shadowOffset = .zero
         fill.backgroundColor = UIColor.black.cgColor
         fill.opacity = 0
-        revealMask.addSublayer(strokes)
+        wipe.isHidden = true
+        revealMask.addSublayer(wipe)
         revealMask.addSublayer(fill)
 
         rub.addTarget(self, action: #selector(rubbed(_:)))
         rub.delegate = rubDelegate
-        rub.canStart = { [weak self] p in self?.canRub(at: p) ?? false }
+        rub.zone = { [weak self] p in self?.rubZone(at: p) ?? .none }
         addGestureRecognizer(rub)
     }
     required init?(coder: NSCoder) { fatalError() }
@@ -136,7 +131,6 @@ final class ZoomPhotoUIView: UIScrollView, UIScrollViewDelegate {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         revealMask.frame = CGRect(origin: .zero, size: f.size)
-        strokes.frame = revealMask.bounds
         fill.frame = revealMask.bounds
         CATransaction.commit()
         if masked { resetReveal() }
@@ -183,67 +177,96 @@ final class ZoomPhotoUIView: UIScrollView, UIScrollViewDelegate {
 
     // MARK: Swipe → kortet
 
-    /// Starter fingeren på det skjulte kort?
-    private func canRub(at p: CGPoint) -> Bool {
-        guard masked, !finishing, overlayView.image != nil, zoomScale <= 1.01 else { return false }
+    /// Hvor starter fingeren? På kortet, i kortets "kolonne" (over/under kortet) eller udenfor.
+    private func rubZone(at p: CGPoint) -> RubRecognizer.Zone {
+        guard masked, !finishing, overlayView.image != nil, zoomScale <= 1.01 else { return .none }
         let c = convert(p, to: content)
         let f = overlayView.frame
-        return f.insetBy(dx: -f.width * 0.08, dy: -f.height * 0.08).contains(c)
+        if f.insetBy(dx: -f.width * 0.08, dy: -f.height * 0.08).contains(c) { return .card }
+        if c.x > f.minX - f.width * 0.3 && c.x < f.maxX + f.width * 0.3 { return .column }
+        return .none
     }
 
     @objc private func rubbed(_ g: RubRecognizer) {
         let p = g.location(in: overlayView)
+        let size = overlayView.bounds.size
+        guard size.width > 0, size.height > 0 else { return }
         switch g.state {
         case .began:
-            lastPoint = p
-            path.move(to: p)
-            path.addLine(to: p)
-            paint(from: p, to: p)
+            vertical = g.vertical
+            let t = g.translation
+            forward = vertical ? t.y >= 0 : t.x >= 0
+            let ext = vertical ? size.height : size.width
+            edge = forward ? -soft / 2 : ext + soft / 2
+            swiping = true
+            wipe.isHidden = false
+            move(to: p)
         case .changed:
-            if let l = lastPoint {
-                path.addLine(to: p)
-                paint(from: l, to: p)
-            }
-            lastPoint = p
+            move(to: p)
         case .ended, .cancelled:
-            if covered.contains(true) { finishReveal() }
-            lastPoint = nil
+            swiping = false
+            if progress > 0.08 { finishReveal() } else { resetReveal() }
         default: break
         }
     }
 
-    private var brush: CGFloat { max(20, overlayView.bounds.width * 0.42) }
-
-    private func paint(from a: CGPoint, to b: CGPoint) {
-        guard !finishing else { return }
-        if grid.isEmpty { makeGrid() }
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-        strokes.lineWidth = brush
-        strokes.shadowRadius = brush * 0.18
-        strokes.path = path.cgPath
-        CATransaction.commit()
-        let r = brush * 0.5
-        for (i, g) in grid.enumerated() where !covered[i] {
-            if Self.distance(g, a, b) < r { covered[i] = true }
-        }
-        let share = Double(covered.filter { $0 }.count) / Double(max(1, covered.count))
-        if share > 0.55 { finishReveal() }
+    private var soft: CGFloat {
+        let s = overlayView.bounds.size
+        return max(8, (vertical ? s.height : s.width) * 0.14)
     }
 
-    private func makeGrid() {
+    /// Hvor stor en del af kortet er fremme (0…1)
+    private var progress: CGFloat {
         let s = overlayView.bounds.size
-        grid = []
-        for j in 0..<12 { for i in 0..<9 {
-            grid.append(CGPoint(x: s.width * (0.1 + 0.8 * CGFloat(i) / 8), y: s.height * (0.1 + 0.8 * CGFloat(j) / 11)))
-        } }
-        covered = [Bool](repeating: false, count: grid.count)
+        let ext = vertical ? s.height : s.width
+        guard ext > 0 else { return 0 }
+        return max(0, min(1, forward ? edge / ext : (ext - edge) / ext))
+    }
+
+    /// Kanten følger fingeren (kun fremad: kortet går ikke i skjul igen)
+    private func move(to p: CGPoint) {
+        guard swiping, !finishing else { return }
+        let pos = vertical ? p.y : p.x
+        edge = forward ? max(edge, pos) : min(edge, pos)
+        layoutWipe()
+        if progress > 0.85 { finishReveal() }
+    }
+
+    private func layoutWipe() {
+        let s = overlayView.bounds.size
+        let ext = vertical ? s.height : s.width
+        let k = soft
+        let origin: CGFloat, length: CGFloat
+        if forward {
+            origin = -k
+            length = max(1, edge + k / 2 + k)
+            wipe.colors = [UIColor.black.cgColor, UIColor.black.cgColor, UIColor.clear.cgColor]
+            wipe.locations = [0, NSNumber(value: Double(max(0, min(1, (edge - k / 2 + k) / length)))), 1]
+        } else {
+            origin = edge - k / 2
+            length = max(1, ext + k - origin)
+            wipe.colors = [UIColor.clear.cgColor, UIColor.black.cgColor, UIColor.black.cgColor]
+            wipe.locations = [0, NSNumber(value: Double(min(1, k / length))), 1]
+        }
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        if vertical {
+            wipe.frame = CGRect(x: 0, y: origin, width: s.width, height: length)
+            wipe.startPoint = CGPoint(x: 0.5, y: 0)
+            wipe.endPoint = CGPoint(x: 0.5, y: 1)
+        } else {
+            wipe.frame = CGRect(x: origin, y: 0, width: length, height: s.height)
+            wipe.startPoint = CGPoint(x: 0, y: 0.5)
+            wipe.endPoint = CGPoint(x: 1, y: 0.5)
+        }
+        CATransaction.commit()
     }
 
     /// Resten toner frem
     private func finishReveal() {
         guard masked, !finishing else { return }
         finishing = true
+        swiping = false
         CATransaction.begin()
         CATransaction.setCompletionBlock { [weak self] in
             guard let self, self.finishing else { return }
@@ -252,7 +275,7 @@ final class ZoomPhotoUIView: UIScrollView, UIScrollViewDelegate {
         let a = CABasicAnimation(keyPath: "opacity")
         a.fromValue = fill.opacity
         a.toValue = 1
-        a.duration = 0.32
+        a.duration = 0.28
         a.timingFunction = CAMediaTimingFunction(name: .easeOut)
         fill.opacity = 1
         fill.add(a, forKey: "fade")
@@ -264,21 +287,10 @@ final class ZoomPhotoUIView: UIScrollView, UIScrollViewDelegate {
         CATransaction.setDisableActions(true)
         fill.removeAllAnimations()
         fill.opacity = 0
-        strokes.path = nil
+        wipe.isHidden = true
         CATransaction.commit()
-        path = UIBezierPath()
-        lastPoint = nil
-        grid = []
-        covered = []
+        swiping = false
         finishing = false
-    }
-
-    private static func distance(_ p: CGPoint, _ a: CGPoint, _ b: CGPoint) -> CGFloat {
-        let dx = b.x - a.x, dy = b.y - a.y
-        let l2 = dx * dx + dy * dy
-        var t: CGFloat = 0
-        if l2 > 0 { t = max(0, min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / l2)) }
-        return hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy))
     }
 }
 
@@ -293,23 +305,41 @@ final class RubDelegate: NSObject, UIGestureRecognizerDelegate {
     }
 }
 
-/// Én finger på kortet, der bevæger sig. `holding` er sand, fra fingeren rører kortet, til den slipper.
+/// Én finger, der swiper over det skjulte kort. Starter den på kortet, tæller alle retninger; starter den over eller
+/// under kortet, kun op/ned (vandret = bladring som normalt). `holding` er sand, fra fingeren sættes, til swipet
+/// er afgjort, så billedet ikke flytter sig.
 final class RubRecognizer: UIGestureRecognizer {
-    var canStart: (CGPoint) -> Bool = { _ in false }
+    enum Zone { case none, card, column }
+    var zone: (CGPoint) -> Zone = { _ in .none }
     private(set) var holding = false
+    private(set) var vertical = true
     private var start: CGPoint?
+    private var startZone = Zone.none
+
+    /// Fra start til nu (i view'ets koordinater)
+    var translation: CGPoint {
+        guard let v = view, let s = start else { return .zero }
+        let p = location(in: v)
+        return CGPoint(x: p.x - s.x, y: p.y - s.y)
+    }
+
+    private func fail() {
+        holding = false
+        state = .failed
+    }
 
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
-        guard let v = view else { state = .failed; return }
+        guard let v = view else { fail(); return }
         if (event.allTouches?.count ?? 1) > 1 {
-            holding = false
-            state = (state == .possible) ? .failed : .ended
+            if state == .possible { fail() } else { holding = false; state = .ended }
             return
         }
         guard state == .possible, let t = touches.first else { return }
         let p = t.location(in: v)
-        guard canStart(p) else { state = .failed; return }
+        let z = zone(p)
+        guard z != .none else { fail(); return }
         start = p
+        startZone = z
         holding = true
     }
 
@@ -317,23 +347,30 @@ final class RubRecognizer: UIGestureRecognizer {
         guard let v = view, let t = touches.first else { return }
         let p = t.location(in: v)
         if state == .possible {
-            if let s = start, hypot(p.x - s.x, p.y - s.y) > 4 { state = .began }
+            guard let s = start else { return }
+            let dx = p.x - s.x, dy = p.y - s.y
+            guard hypot(dx, dy) > 6 else { return }
+            vertical = abs(dy) >= abs(dx)
+            if startZone == .card || vertical { state = .began } else { fail() }
         } else if state == .began || state == .changed {
             state = .changed
         }
     }
 
     override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) {
+        holding = false
         state = (state == .began || state == .changed) ? .ended : .failed
     }
 
     override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent) {
+        holding = false
         state = (state == .began || state == .changed) ? .cancelled : .failed
     }
 
     override func reset() {
         super.reset()
         start = nil
+        startZone = .none
         holding = false
     }
 }

@@ -20,7 +20,7 @@ final class AppState {
 
     var subtitle = ""
     var secretOpen = false
-    /// den skjulte liste med 52 kort (3 hurtige tryk på "Bibliotek")
+    /// den skjulte liste med 52 kort (hold 0,5 sek. på "Bibliotek")
     var cardListOpen = false
     var viewerIndex: Int?
     /// fremviseren er zoomet ind (så bladres og lukkes der ikke)
@@ -129,7 +129,7 @@ final class AppState {
         tick()
     }
 
-    /// Panik: hold på titlen. Originalen igen.
+    /// Panik / nulstil: originalen igen.
     func panic() {
         trick.reset()
     }
