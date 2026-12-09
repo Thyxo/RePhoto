@@ -1,13 +1,13 @@
 // Siderne i fremviseren (UIKit, som Fotos selv): bladr vandret, zoom på hver side, træk ned for at lukke.
 // En zoomet side ruller selv, til kanten er nået, og så bladres der videre (indlejrede UIScrollViews).
-// Billedet med kortet: fotoet + kortet som lag ovenpå + næste kort skjult ovenpå (kommer frem ved gnid).
+// Billedet med kortet: fotoet + kortet som lag ovenpå.
 import SwiftUI
 import UIKit
 
 struct PhotoPager: UIViewRepresentable {
     let app: AppState
     @Binding var index: Int?
-    var onTap: (CGPoint) -> Void
+    var onTap: () -> Void
     /// Træk ned: hvor langt (pt), og når fingeren slippes: hvor langt + hvor det ville ende
     var onDrag: (CGSize) -> Void
     var onDragEnd: (CGSize, CGSize) -> Void
@@ -44,7 +44,7 @@ struct PhotoPager: UIViewRepresentable {
         c.parent = self
         // læses her, så SwiftUI opdaterer siderne, når billedet med kortet ændrer sig
         let t = app.trick
-        _ = (t.src, t.base, t.overlay, t.nextOverlay, t.quad, app.s.changeRub, app.rev)
+        _ = (t.src, t.base, t.overlay, app.rev)
         if c.count != app.tiles.count {
             c.count = app.tiles.count
             cv.reloadData()
@@ -86,16 +86,13 @@ struct PhotoPager: UIViewRepresentable {
             guard app.tiles.indices.contains(i) else { return }
             let src = app.tiles[i].src
             let z = cell.zoom
-            z.onTap = { [weak self] p in self?.parent.onTap(p) }
+            z.onTap = { [weak self] in self?.parent.onTap() }
             z.onZoom = { v in app.viewerZoomed = v }
-            z.onRevealDone = { app.rubbed() }
             let t = app.trick
             if let ts = t.src, ts == src, let base = t.base {
                 cell.show(src: src, trick: true)
-                z.rubEnabled = app.s.changeRub
-                z.set(base: base, aspect: t.aspect, overlay: t.overlay, next: t.nextOverlay, quad: t.quad)
+                z.set(base: base, aspect: t.aspect, overlay: t.overlay)
             } else {
-                z.rubEnabled = false
                 cell.show(src: src, trick: false)
             }
         }
@@ -190,14 +187,14 @@ final class PhotoCell: UICollectionViewCell {
         }
         guard !trick else { task?.cancel(); task = nil; return }
         let store = ImageStore.shared
-        zoom.set(base: full ?? store.big(s) ?? store.small(s), aspect: store.aspect(s), overlay: nil, next: nil, quad: nil)
+        zoom.set(base: full ?? store.big(s) ?? store.small(s), aspect: store.aspect(s), overlay: nil)
         if full == nil && task == nil {
             let px = UIScreen.main.bounds.height * UIScreen.main.scale
             task = Task { [weak self] in
                 let img = await store.full(s, screenPx: px)
                 guard let self, !Task.isCancelled, self.src == s, let img else { return }
                 self.full = img
-                self.zoom.set(base: img, aspect: store.aspect(s), overlay: nil, next: nil, quad: nil)
+                self.zoom.set(base: img, aspect: store.aspect(s), overlay: nil)
             }
         }
     }

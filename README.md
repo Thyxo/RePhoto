@@ -1,6 +1,6 @@
 # RePhoto – kortet på billedet skifter
 
-En iPhone-app, der ligner **Fotos** (iOS 26, Liquid Glass). I tager et foto af tilskueren med et kort i hånden. Tilskueren nævner frit et kort, og når I åbner "Fotos", **er kortet på billedet præcis det kort**. Gnider tilskueren på kortet, skifter det igen til et nyt kort.
+En iPhone-app, der ligner **Fotos** (iOS 26, Liquid Glass). I tager et foto af tilskueren med et kort i hånden. Tilskueren nævner frit et kort, og når tilskueren åbner "Fotos", **er kortet på billedet præcis det kort**. Billedet opfører sig som et helt almindeligt foto: zoom og bladr frit.
 
 Native Swift/SwiftUI-app, der installeres med **SideStore**. Den bygges i GitHub Actions uden Mac.
 
@@ -8,66 +8,44 @@ Native Swift/SwiftUI-app, der installeres med **SideStore**. Den bygges i GitHub
 
 ## Effekten
 
-1. En tilskuer tager et kort og holder det op (forsiden eller bagsiden mod kameraet, begge virker).
+1. En tilskuer tager et kort og holder det op (forsiden mod kameraet er bedst).
 2. Du tager et foto med **den rigtige Kamera-app**.
 3. Tilskueren nævner et kort, fx *hjerter konge*.
-4. Du åbner "Fotos" (denne app), taster kortet hemmeligt og viser billedet: tilskueren holder hjerter konge. Der kan zoomes ind på kortet.
-5. **Fase 2:** tilskueren nævner et nyt kort. Du taster det, og tilskueren gnider på kortet på skærmen. Det nye kort glider frem under fingeren, og resten toner frem, når fingeren løftes.
+4. Du vælger kortet uset i "Fotos" (denne app) og giver tilskueren telefonen. Tilskueren holder hjerter konge på billedet og kan zoome ind på kortet.
 
 ## Rutine trin for trin
 
 1. **Tag fotoet** med Kamera. Bed tilskueren holde kortet stille med **forsiden** mod kameraet (et talkort er bedst) og tommelfingeren midt på en langside (ikke på hjørnet med tal og kulør).
-2. **Åbn Fotos** (denne app). Den finder selv det nyeste foto og kortet i det på under et sekund. En kort **vibration** betyder, at kortet er fundet (to korte = intet kort fundet, brug panelet).
-3. **Tast kortet** med to tryk i biblioteket (se nedenfor). Der åbnes intet billede, mens du taster. En lille vibration = registreret.
-4. **Tryk på det nyeste billede** (nederst til højre). Kortet er skiftet, også i miniaturen.
-5. **Fase 2 (valgfri):** tast næste kort med to tryk *i billedet* (det ligner, at du skjuler/viser knapperne). Lad tilskueren gnide på kortet: det nye kort kommer frem under fingeren. Holder tilskueren fingeren stille på kortet, toner hele kortet frem. Eller tryk på en lydstyrkeknap (skifter på et øjeblik).
-6. **Nulstil:** hold fingeren 1 sek. på "Bibliotek". Originalen er tilbage.
+2. **Vælg kortet uset:** åbn "Fotos" (denne app), tryk **3 gange hurtigt på "Bibliotek"**. Kortlisten med alle 52 kort kommer frem. Tryk på kortet, og listen lukker. Øverst i listen ses fotoet med den fundne ramme (grøn) og "Klar", når kortet er tegnet.
+3. **Giv tilskueren telefonen.** Det nyeste billede (nederst til højre) har kortet, også i miniaturen. Ingen hemmelige tryk, mens tilskueren kigger: alt opfører sig som Fotos.
+4. **Nulstil:** hold fingeren 1 sek. på "Bibliotek". Originalen er tilbage.
 
-### Hemmelig indtastning (to tryk)
+**Vælg kortet før fotoet:** kortet huskes, også når appen lukkes, og lægges på det nyeste foto, så snart appen åbnes. Ved en fast forudsigelse (eller via relæet) kan kortet altså vælges, før fotoet tages. Når appen åbnes, er det allerede skiftet.
 
-1. tryk = **værdi**, 2. tryk = **kulør**. Zonerne fylder skærmen mellem titlen og fanebjælken.
-
-```
-Værdi (4 × 4)           Kulør (CHaSeD)
-┌───┬───┬───┬───┐       ┌───────┬───────┐
-│ A │ 2 │ 3 │ 4 │       │   ♣   │   ♥   │
-├───┼───┼───┼───┤       ├───────┼───────┤
-│ 5 │ 6 │ 7 │ 8 │       │   ♠   │   ♦   │
-├───┼───┼───┼───┤       └───────┴───────┘
-│ 9 │10 │ J │ Q │
-├───┴───┴───┴───┤
-│       K       │
-└───────────────┘
-```
-
-Eksempel: *hjerter konge* = tryk nederst (K), så øverst til højre (♥). Slå **Øve-tilstand** til i panelet for at se zonerne.
-
-Kortet kan også komme via **relæet** (fx fra Fake Google, Noter+ eller en Genvej), eller vælges i panelet som fast forudsigelse.
+Kortet kan også komme via **relæet** (fx fra Fake Google, Noter+ eller en Genvej).
 
 ## Hemmeligt panel
 
-**5 hurtige tryk på titlen "Bibliotek".**
+**5 hurtige tryk på titlen "Bibliotek".** (3 tryk = kortlisten.)
 
 | Område | Indhold |
 |---|---|
-| Billedet | Forhåndsvisning med den fundne ramme (grøn), nu/næste kort, *Justér kortets hjørner* (med lup), *Find kortet igen*, *Vis fingre*, *Nulstil* |
-| Kort | Alle 52 kort: *Vis nu* eller *Som næste* (test eller fast forudsigelse) |
+| Billedet | Forhåndsvisning med den fundne ramme (grøn), det valgte kort, *Justér kortets hjørner* (med lup), *Find kortet igen*, *Vis fingre*, *Nulstil* |
+| Kortet | Alle 52 kort (som kortlisten), vibration ved valg |
 | Hvilket foto | *Nyeste* (standard) eller *Valgt* (et bestemt foto fra kamerarullen) |
-| Hemmelig indtastning | 2 tryk i biblioteket, 2 tryk i billedet, øve-tilstand, vibration |
-| Skift | Gnid på kortet, lydstyrkeknap |
 | Realisme | Lys, sort-niveau, blødhed, korn, kortets størrelse, bevar fingre, drej kortet |
 | Relæ | Rum-kode, felter, test-afsendelse |
 | Kamerarulle | Antal ægte fotos, *Gem billedet med kortet i kamerarullen* (så tilskueren kan få det tilsendt) |
 
 ## Sådan virker tricket
 
-- **Kortet findes** med Vision (rektangel-genkendelse): kortets format (63 × 88 mm), en fornuftig størrelse og hvidt papir vinder. Derefter findes **kanterne præcist** (den skarpeste overgang langs hver kant). Finder den forkert, justeres hjørnerne i panelet (gemmes pr. foto).
+- **Kortet findes** to veje: Vision (rektangler) og appens egen søgning efter det største lyse område med et korts form (`CardFinder`, virker også når en finger dækker et hjørne). Alle bud får point for en lys kant hele vejen rundt, kontrast til baggrunden og størrelse; et bud inde i et andet (en pip, et halvt kort) taber. Derefter findes **kanterne præcist** (den skarpeste overgang langs hver kant). Finder den forkert, justeres hjørnerne i panelet (gemmes pr. foto).
 - **Kun trykket skiftes.** Det gamle korts hvide papir viser præcis, hvordan lyset falder (farvetone, skygger, blank flade). Det måles og glattes ud under trykket ("skygge-kortet"). Det nye kort tegnes som skygge-kortet × det nye tryk. Hvor det gamle kort var hvidt, bliver **fotoets egen støj** liggende, så papiret er pixel for pixel det samme.
-- **Farverne** måles på det gamle tryk: det røde og det sorte, som kameraet så dem. Det nye korts rød og sort får samme farve.
+- **Farverne** måles på det gamle tryk væk fra fingeren: det røde og det sorte, som kameraet så dem. Det nye korts rød og sort får samme farve. Havde det gamle kort intet rødt (♣/♠), kan rød hud ved neglene aldrig blive til "tryk".
 - **Skarphed** måles på kanterne af det gamle tryk, og det nye kort sløres lige så meget + kameraets skarphedsfilter og korn.
 - **Fingre og andet over kortet:** alt der ikke er papir eller tryk, og som hænger sammen med kortets kant, bliver liggende (fingre, skygger, baggrund ved hjørnerne). Er det gamle kort en bagside, findes fingre på hudfarven.
-- Kortet er et lille lag oven på fotoet. Næste kort laves på forhånd, så **skiftet sker på et øjeblik**.
-- Prøv selv uden iPhone: `scripts/cardswap-demo.py foto.jpg "x,y x,y x,y x,y" KS ud.jpg` (kræver swiftc).
+- Kortet er et lille lag oven på fotoet, så det kan zoomes skarpt.
+- Prøv selv uden iPhone: `scripts/cardswap-demo.py foto.jpg auto KS ud.jpg` (eller fire hjørner i stedet for `auto`; kræver swiftc).
 
 ## Tips til et godt resultat
 
@@ -91,12 +69,12 @@ Kortet kan også komme via **relæet** (fx fra Fake Google, Noter+ eller en Genv
 | Fil | Indhold |
 |---|---|
 | `ios/project.yml` | XcodeGen (iOS 18+, `dk.thyxo.rephoto`, navn "Fotos") |
-| `ios/RePhoto/Model/` | Kort-parser, zoner, hjørner, **kortskiftet** (`CardSwap`), indstillinger. Ren Swift |
+| `ios/RePhoto/Model/` | Kort-parser, hjørner, **kortsøgning** (`CardFinder`), **kortskiftet** (`CardSwap`), indstillinger. Ren Swift |
 | `ios/RePhoto/Compositor/` | Vision (finder kortet) og billeder ↔ pixels |
-| `ios/RePhoto/App/` | App-tilstand, billedet med kortet, lydstyrkeknap |
-| `ios/RePhoto/Views/` | Bibliotek, fremviser (UIKit-sider med zoom og gnid), panel, hjørne-editor |
+| `ios/RePhoto/App/` | App-tilstand, billedet med kortet |
+| `ios/RePhoto/Views/` | Bibliotek, fremviser (UIKit-sider med zoom), kortliste, panel, hjørne-editor |
 | `ios/RePhoto/Resources/Cards/` | Kortbillederne (`scripts/import-cards.py`) |
-| `ios/Tests/main.swift` | Test af parser, zoner, hjørner og kortskiftet (kører i CI) |
+| `ios/Tests/main.swift` | Test af parser, hjørner, kortsøgning og kortskiftet (kører i CI) |
 | `ios/Tests/Demo/` + `scripts/cardswap-demo.py` | Kortskiftet på et rigtigt foto |
 
 Lokalt på en Mac: `brew install xcodegen && cd ios && xcodegen && open RePhoto.xcodeproj`.

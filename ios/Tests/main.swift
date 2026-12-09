@@ -18,22 +18,7 @@ for (s, want) in cases {
 check(Card.all.count == 52 && Set(Card.all.map(\.code)).count == 52, "52 forskellige kort")
 for c in Card.all { check(Card.parse(c.code) == c && Card.parse(c.label) == c && Card.parse(c.danishName) == c, "tur/retur \(c.code)") }
 
-// 2. Zonerne
-let band = Zones.Band(top: 0, bottom: 1)
-check(Zones.rank(x: 0.1, y: 0.1) == 1 && Zones.rank(x: 0.9, y: 0.1) == 4, "A og 4 i øverste række")
-check(Zones.rank(x: 0.6, y: 0.6) == 11 && Zones.rank(x: 0.9, y: 0.6) == 12, "J og Q")
-check(Zones.rank(x: 0.1, y: 0.95) == 13 && Zones.rank(x: 0.9, y: 0.95) == 13, "K er hele nederste række")
-check(Zones.suit(x: 0.2, y: 0.2) == .clubs && Zones.suit(x: 0.8, y: 0.2) == .hearts
-      && Zones.suit(x: 0.2, y: 0.8) == .spades && Zones.suit(x: 0.8, y: 0.8) == .diamonds, "CHaSeD-kvadranter")
-var input = TapInput()
-check(input.tap(x: 0.9, y: 0.95, band: band, now: 0) == nil && input.waitingForSuit, "første tryk: K")
-check(input.tap(x: 0.8, y: 0.2, band: band, now: 1)?.code == "KH", "andet tryk: K♥")
-_ = input.tap(x: 0.1, y: 0.1, band: band, now: 10)
-check(input.tap(x: 0.1, y: 0.1, band: band, now: 30) == nil && input.rank == 1, "timeout starter forfra")
-var lib = TapInput()
-check(lib.tap(x: 0.5, y: 0.05, band: .library, now: 0) == nil && !lib.waitingForSuit, "tryk over båndet ignoreres")
-
-// 3. Firkanten
+// 2. Firkanten
 let W = 4000.0, H = 3000.0
 let q = Quad(tl: P2(0.4, 0.3), tr: P2(0.5, 0.3), br: P2(0.5, 0.48), bl: P2(0.4, 0.48))
 check(abs(q.aspect(w: W, h: H) - (400.0 / 540.0)) < 0.001, "format i pixels")
@@ -52,7 +37,7 @@ check(screen.cardScore(w: W, h: H, confidence: 1) < 0.1, "hele billedet er ikke 
 let c = Quad.centered(imageW: W, imageH: H)
 check(abs(c.aspect(w: W, h: H) - 0.716) < 0.01 && c.sides(w: W, h: H).height > c.sides(w: W, h: H).width, "standardkort i midten står på højkant")
 
-// 4. Kortskiftet (CardSwap) på et kunstigt foto
+// 3. Kortskiftet (CardSwap) på et kunstigt foto
 do {
     // perspektiv frem og tilbage
     let sq = [P2(0, 0), P2(1, 0), P2(1, 1), P2(0, 1)]
@@ -110,9 +95,17 @@ do {
     check(side.a > 240 && abs(side.r - 230) < 12, "papiret beholder lyset (\(side.r))")
     let finger = at(x0 + cw - 15, y0 + ch - 15)
     check(finger.a < 20, "fingeren bliver liggende (alfa \(finger.a))")
+
+    // kortet findes uden Vision, og en firkant om den røde rude taber til kortet
+    let found = CardFinder.find(img)
+    let ferr = found.first.map { f in zip(f.quad, truth).map { ($0 - $1).length }.max()! } ?? 999
+    check(ferr < 8, "kortet findes i fotoet (fejl \(Int(ferr)) px)")
+    let pip = [P2(170, 195), P2(245, 195), P2(245, 265), P2(170, 265)]
+    let ranked = CardFinder.rank([(pip, CardFinder.score(img, quad: pip)), (truth, CardFinder.score(img, quad: truth))])
+    check(ranked.count == 1 && ranked[0].quad == truth, "en pip inde i kortet vælges aldrig")
 }
 
-// 5. Blandingen
+// 4. Blandingen
 let mix = Shuffle.pool(count: 100, length: 250, seed: 7)
 check(mix.count == 250 && Set(mix).count == 100, "blanding bruger hele puljen")
 check(Shuffle.pool(count: 100, length: 250, seed: 7) == mix, "samme frø = samme bibliotek")

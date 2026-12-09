@@ -30,9 +30,6 @@ struct LibraryScreen: View {
         ZStack(alignment: .top) {
             LibraryGrid().ignoresSafeArea()
             EdgeFade(top: true, height: 160).ignoresSafeArea()
-            if app.s.practice && app.gridInputActive {
-                ZoneOverlay(band: .library, suitStep: app.gridInput.waitingForSuit).ignoresSafeArea()
-            }
             header
         }
     }
@@ -91,13 +88,18 @@ struct LibraryScreen: View {
         .padding(.top, 2)
     }
 
-    /// 5 hurtige tryk på titlen = hemmeligt panel. Hold 1 sek. = panik (originalen igen).
+    /// Hurtige tryk på titlen: 3 = kortlisten, 5 = hemmeligt panel. Hold 1 sek. = panik (originalen igen).
+    /// Antallet afgøres, når der ikke er trykket i 0,45 sek.
     private func secretTap() {
         let now = Date()
-        taps = taps.filter { now.timeIntervalSince($0) < 2.5 } + [now]
-        if taps.count >= 5 {
+        taps = taps.filter { now.timeIntervalSince($0) < 0.6 } + [now]
+        let n = taps.count
+        if n >= 5 { taps = []; app.secretOpen = true; return }
+        let mark = now
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) {
+            guard taps.last == mark else { return }
             taps = []
-            app.secretOpen = true
+            if n >= 3 { app.cardListOpen = true }
         }
     }
 }

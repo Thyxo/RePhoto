@@ -1,4 +1,4 @@
-// Hemmeligt panel (5 hurtige tryk på "Bibliotek"): billedet, kortene, indtastning, skift, realisme og relæ.
+// Hemmeligt panel (5 hurtige tryk på "Bibliotek"): billedet, kortet, realisme, relæ og biblioteket.
 import PhotosUI
 import SwiftUI
 
@@ -7,7 +7,6 @@ struct SecretPanel: View {
     @Environment(\.dismiss) private var dismiss
     @State private var pick: PhotosPickerItem?
     @State private var startSettings = Settings()
-    @State private var asNext = false
     @State private var editing = false
     @State private var fingers: CGImage?
     @State private var showFingers = false
@@ -27,10 +26,8 @@ struct SecretPanel: View {
                             .clipShape(RoundedRectangle(cornerRadius: 8))
                         VStack(alignment: .leading, spacing: 6) {
                             Text(statusText).font(.headline)
-                            Text("Nu: \(trick.current?.label ?? "originalen")")
+                            Text("Kort: \(trick.current?.label ?? "originalen")")
                                 .font(.subheadline)
-                            Text("Næste: \(trick.next?.label ?? "–")")
-                                .font(.subheadline).foregroundStyle(.secondary)
                             if trick.ready {
                                 Text(trick.oldIsBack ? "Bagside: fingre findes på hudfarven" : (trick.fingerShare > 0.005 ? "Finger over kortet bevares" : "Ingen finger over kortet"))
                                     .font(.footnote).foregroundStyle(.secondary)
@@ -58,15 +55,11 @@ struct SecretPanel: View {
 
                 // MARK: Kort
                 Section {
-                    Picker("Vælg", selection: $asNext) {
-                        Text("Vis nu").tag(false)
-                        Text("Som næste").tag(true)
-                    }
-                    .pickerStyle(.segmented)
-                    CardGrid(selected: asNext ? trick.next : trick.current) { c in
-                        if asNext { trick.setNext(c, s: app.s) } else { trick.setCurrent(c, s: app.s) }
-                    }
-                } header: { Text("Kort (test / fast forudsigelse)") }
+                    CardGrid(selected: trick.current) { c in app.choose(c) }
+                    Toggle("Lille vibration ved valg", isOn: $app.s.haptics)
+                } header: { Text("Kortet") } footer: {
+                    Text("Hurtigere: 3 hurtige tryk på \"Bibliotek\" åbner kortlisten. Kortet huskes og lægges også på et foto, der tages bagefter. Hold 1 sek. på \"Bibliotek\" = originalen igen.")
+                }
 
                 // MARK: Kilde
                 Section("Hvilket foto") {
@@ -80,24 +73,6 @@ struct SecretPanel: View {
                             Label(app.s.pinnedID.isEmpty ? "Vælg foto …" : "Vælg et andet foto …", systemImage: "photo")
                         }
                     }
-                }
-
-                // MARK: Indtastning
-                Section {
-                    Toggle("I biblioteket: 2 tryk = kortet", isOn: $app.s.gridInput)
-                    Toggle("I billedet: 2 tryk = næste kort", isOn: $app.s.viewerInput)
-                    Toggle("Øve-tilstand (vis zonerne)", isOn: $app.s.practice)
-                    Toggle("Lille vibration", isOn: $app.s.haptics)
-                } header: { Text("Hemmelig indtastning") } footer: {
-                    Text("1. tryk = værdi (4 × 4: A 2 3 4 / 5 6 7 8 / 9 10 J Q / K i hele nederste række). 2. tryk = kulør: ♣ øverst v, ♥ øverst h, ♠ nederst v, ♦ nederst h. Hold 1 sek. på \"Bibliotek\" = panik (originalen igen).")
-                }
-
-                // MARK: Skift
-                Section {
-                    Toggle("Gnid på kortet", isOn: $app.s.changeRub)
-                    Toggle("Lydstyrkeknap", isOn: $app.s.changeVolume)
-                } header: { Text("Skift til næste kort") } footer: {
-                    Text("Næste kort tastes i billedet eller kommer via relæet. Det skifter, mens fingeren dækker kortet.")
                 }
 
                 // MARK: Realisme

@@ -546,8 +546,7 @@ struct LibraryGrid: UIViewRepresentable {
         let app = self.app
         g.count = { [unowned app] in app.tiles.count }
         g.tileAt = { [unowned app] i in i < app.tiles.count ? app.tiles[i] : Tile(src: 0) }
-        g.onTap = { [unowned app] i, p in
-            if app.gridTap(p) { return }     // hemmelig indtastning: intet billede åbnes
+        g.onTap = { [unowned app] i, _ in
             if i >= 0 { app.viewerIndex = i }
         }
         g.onInfo = { [unowned app] top, bottom, cols in app.gridInfo(topIndex: top, atBottom: bottom, cols: cols) }

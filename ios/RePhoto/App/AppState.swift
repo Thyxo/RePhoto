@@ -1,4 +1,4 @@
-// Appens tilstand: biblioteket (hvilket billede står hvor), billedet med kortet, den hemmelige indtastning og relæet.
+// Appens tilstand: biblioteket (hvilket billede står hvor), billedet med kortet, kortlisten og relæet.
 import Photos
 import SwiftUI
 import UIKit
@@ -20,20 +20,16 @@ final class AppState {
 
     var subtitle = ""
     var secretOpen = false
+    /// den skjulte liste med 52 kort (3 hurtige tryk på "Bibliotek")
+    var cardListOpen = false
     var viewerIndex: Int?
     /// fremviseren er zoomet ind (så bladres og lukkes der ikke)
     var viewerZoomed = false
-    /// fremviseren viser lige nu billedet med kortet
-    var viewingTrick = false
     var realLoaded = 0
     var relayStatus = "off"
     var status = ""
 
     let trick = Trick()
-
-    /// hemmelig indtastning (to tryk)
-    var gridInput = TapInput()
-    var viewerInput = TapInput()
 
     @ObservationIgnored var visibleItems: () -> [Int] = { [] }
     /// feltets plads på skærmen (til zoom ind/ud af fremviseren)
@@ -109,8 +105,6 @@ final class AppState {
             trick.src = src          // samme foto; pladsen kan have flyttet sig
             return
         }
-        gridInput.reset()
-        viewerInput.reset()
         await trick.prepare(asset: asset, src: src, s: s)
     }
 
@@ -124,60 +118,24 @@ final class AppState {
         buildBase()
     }
 
-    // MARK: Hemmelig indtastning
+    // MARK: Kortet
 
-    /// Venter biblioteket på kortet? (to tryk i gitteret)
-    var gridInputActive: Bool {
-        s.gridInput && trick.ready && trick.current == nil && trick.next == nil
+    /// Vælg kortet (kortlisten, panelet eller relæet). Det huskes og lægges på det nyeste foto, også et foto
+    /// der tages bagefter. nil = originalen.
+    func choose(_ card: Card?) {
+        trick.setCurrent(card, s: s)
+        tick()
     }
 
-    /// Tryk i gitteret. true = trykket blev brugt til indtastning (der åbnes intet billede).
-    func gridTap(_ p: CGPoint) -> Bool {
-        guard gridInputActive else { return false }
-        if let card = gridInput.tap(x: Double(p.x), y: Double(p.y), band: .library, now: Date().timeIntervalSince1970) {
-            trick.setCurrent(card, s: s)
-            tick()
-        }
-        return true
-    }
-
-    /// Tryk i fremviseren på billedet med kortet: to tryk = næste kort
-    func viewerTap(_ p: CGPoint) {
-        guard viewingTrick, s.viewerInput, trick.ready else { return }
-        if let card = viewerInput.tap(x: Double(p.x), y: Double(p.y), band: .viewer, now: Date().timeIntervalSince1970) {
-            trick.setNext(card, s: s)
-            tick()
-        }
-    }
-
-    /// Tilskueren gnider på kortet
-    func rubbed() {
-        guard s.changeRub else { return }
-        trick.commitNext(s: s)
-    }
-
-    func volumePressed() {
-        guard s.changeVolume, viewingTrick else { return }
-        trick.commitNext(s: s)
-    }
-
-    /// Panik: hold på titlen. Originalen igen, indtastningen nulstilles.
+    /// Panik: hold på titlen. Originalen igen.
     func panic() {
         trick.reset()
-        gridInput.reset()
-        viewerInput.reset()
     }
 
     private func tick() {
         guard s.haptics else { return }
         let g = UIImpactFeedbackGenerator(style: .soft)
         g.impactOccurred(intensity: 0.6)
-    }
-
-    /// Er feltet billedet med kortet?
-    func isTrick(_ index: Int) -> Bool {
-        guard let src = trick.src, tiles.indices.contains(index) else { return false }
-        return tiles[index].src == src
     }
 
     // MARK: Relæ
@@ -217,9 +175,7 @@ final class AppState {
         if Date().timeIntervalSince1970 * 1000 - b.at > 6 * 3600 * 1000 { return }   // over 6 timer gammel
         guard let card = Card.parse(b.value) else { status = "Relæ: forstod ikke \"\(b.value)\""; return }
         status = "Relæ: \(card.label)"
-        // ses billedet lige nu (eller er der allerede et kort), bliver det næste kort; ellers kortet
-        if viewingTrick || trick.current != nil { trick.setNext(card, s: s) } else { trick.setCurrent(card, s: s) }
-        tick()
+        choose(card)
     }
 
     /// Send en test-besked gennem relæet (som en anden app ville gøre)

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Prøv kortskiftet (ios/RePhoto/Model/CardSwap.swift) på et foto uden iPhone.
 
-cardswap-demo.py foto.jpg "x,y x,y x,y x,y" KS ud.jpg
+cardswap-demo.py foto.jpg "x,y x,y x,y x,y" KS ud.jpg   (eller "auto": find kortet selv)
 Hjørnerne i fotoets pixels: øverst v, øverst h, nederst h, nederst v. Kræver swiftc, numpy, Pillow.
 """
 import os, subprocess, sys, tempfile
@@ -13,7 +13,7 @@ photo, quad, card, out = sys.argv[1:5]
 swiftc = os.environ.get("SWIFTC", "swiftc")
 tmp = tempfile.mkdtemp()
 exe = os.path.join(tmp, "demo")
-model = [os.path.join(root, "ios/RePhoto/Model", f) for f in ("CardSwap.swift", "Homography.swift", "Quad.swift")]
+model = [os.path.join(root, "ios/RePhoto/Model", f) for f in ("CardSwap.swift", "CardFinder.swift", "Homography.swift", "Quad.swift")]
 subprocess.check_call([swiftc, "-O", *model, os.path.join(root, "ios/Tests/Demo/main.swift"), "-o", exe,
                        "-module-cache-path", os.path.join(tmp, "mc")], stderr=subprocess.DEVNULL)
 im = np.array(ImageOps.exif_transpose(Image.open(photo)).convert("RGBA"))

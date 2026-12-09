@@ -1,5 +1,6 @@
-// Billedet med kortet: hvilket foto det er, hvor kortet sidder, og hvilket kort der vises nu / næste gang.
-// Det nye kort er et lille lag oven på fotoet (Compositor), så et skift er øjeblikkeligt.
+// Billedet med kortet: hvilket foto det er, hvor kortet sidder, og hvilket kort der vises.
+// Kortet huskes (også når appen lukkes) og lægges på det nyeste foto, så snart det er analyseret: vælges kortet,
+// før fotoet tages, er det skiftet, når appen åbnes. Det nye kort er et lille lag oven på fotoet (Compositor).
 import Photos
 import SwiftUI
 import UIKit
@@ -17,18 +18,19 @@ final class Trick {
     var aspect: CGFloat = 1
     /// Kortets hjørner (fundet eller justeret), uden udvidelse
     var quad: Quad?
-    var current: Card?
-    var next: Card?
-    /// Kortet der vises nu (nil = originalen)
+    /// Det valgte kort (nil = originalen)
+    var current: Card? = Trick.savedCard()
+    /// Kortet tegnet på fotoet (nil = originalen, eller kortet er ikke tegnet endnu)
     var overlay: Overlay?
-    /// Næste kort, færdigt tegnet (ligger skjult ovenpå og kommer frem ved gnid)
-    private(set) var nextOverlay: Overlay?
+    /// Kortet som `overlay` viser
+    private(set) var overlayCard: Card?
+    /// Det valgte kort er tegnet på fotoet
+    var shown: Bool { current != nil && overlay != nil && overlayCard == current }
     /// Hvor meget af kortet fingre o.l. dækker (0…1), og om det gamle kort er en bagside
     var fingerShare = 0.0
     var oldIsBack = false
     var rev = 0                     // tælles op, når miniaturerne skal hentes igen
 
-    @ObservationIgnored private var nextFor: Card?
     @ObservationIgnored private var comp: Compositor?
     @ObservationIgnored private var job = 0          // forberedelse af et foto
     @ObservationIgnored private var renderJob = 0    // tegning af det viste kort
@@ -45,10 +47,7 @@ final class Trick {
         assetID = asset.localIdentifier
         self.src = src
         status = .loading
-        current = nil
-        next = nil
         overlay = nil
-        nextOverlay = nil
         comp = nil
         quad = nil
         TrickThumbs.shared.set(src: nil, small: nil, big: nil)
@@ -70,7 +69,8 @@ final class Trick {
         fingerShare = c.fingerShare
         oldIsBack = c.oldCardIsBack
         status = c.found ? .found : .guessed
-        if s.haptics { UINotificationFeedbackGenerator().notificationOccurred(c.found ? .success : .warning) }
+        // det valgte kort lægges på med det samme
+        if current != nil { setCurrent(current, s: s) }
     }
 
     /// Glem billedet helt (fx når adgang til fotos mangler)
@@ -82,10 +82,7 @@ final class Trick {
         base = nil
         comp = nil
         quad = nil
-        current = nil
-        next = nil
         overlay = nil
-        nextOverlay = nil
         TrickThumbs.shared.set(src: nil, small: nil, big: nil)
         rev += 1
     }
@@ -95,6 +92,7 @@ final class Trick {
     /// Vis dette kort nu (nil = originalen)
     func setCurrent(_ card: Card?, s: Settings) {
         current = card
+        Self.saveCard(card)
         guard let card, let comp else {
             overlay = nil
             updateThumbs()
@@ -106,57 +104,23 @@ final class Trick {
             let o = await Task.detached(priority: .userInitiated) { comp.overlay(card.code, s: s) }.value
             guard myJob == renderJob, current == card else { return }
             overlay = o
+            overlayCard = o == nil ? nil : card
             updateThumbs()
         }
-    }
-
-    /// Næste kort: laves færdigt nu, så skiftet (gnid / lydstyrke) er øjeblikkeligt
-    func setNext(_ card: Card?, s: Settings) {
-        next = card
-        nextOverlay = nil
-        nextFor = nil
-        guard let card, let comp else { return }
-        Task {
-            let o = await Task.detached(priority: .userInitiated) { comp.overlay(card.code, s: s) }.value
-            guard next == card else { return }
-            nextOverlay = o
-            nextFor = card
-        }
-    }
-
-    /// Skift til næste kort. false = intet næste kort.
-    @discardableResult
-    func commitNext(s: Settings) -> Bool {
-        guard let n = next else { return false }
-        if let o = nextOverlay, nextFor == n {
-            renderJob += 1
-            overlay = o
-            current = n
-            next = nil
-            nextOverlay = nil
-            updateThumbs()
-        } else {
-            next = nil
-            setCurrent(n, s: s)
-        }
-        return true
     }
 
     /// Panik / nulstil: originalen igen
     func reset() {
         renderJob += 1
         current = nil
-        next = nil
+        Self.saveCard(nil)
         overlay = nil
-        nextOverlay = nil
         updateThumbs()
     }
 
     /// Tegn kortet igen efter ændrede indstillinger
     func rerender(s: Settings) {
-        let c = current, n = next
-        setCurrent(c, s: s)
-        if n != nil { setNext(n, s: s) }
+        setCurrent(current, s: s)
     }
 
     // MARK: Hjørner
@@ -178,6 +142,14 @@ final class Trick {
 
     func forgetManualQuad() {
         if let id = assetID { UserDefaults.standard.removeObject(forKey: "rephoto.quad." + id) }
+    }
+
+    private static func savedCard() -> Card? {
+        UserDefaults.standard.string(forKey: "rephoto.card").flatMap { Card.parse($0) }
+    }
+
+    private static func saveCard(_ c: Card?) {
+        UserDefaults.standard.set(c?.code, forKey: "rephoto.card")
     }
 
     private static func savedQuad(_ id: String) -> Quad? {

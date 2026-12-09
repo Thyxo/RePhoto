@@ -13,15 +13,8 @@ struct Settings: Codable, Equatable {
     var pinnedID = ""             // PHAsset.localIdentifier for det valgte foto
     var deck = "red"              // bagside, når et kort skal vises med bagsiden op: red | blue
 
-    // Indtastning
-    var gridInput = true          // to tryk i biblioteket = kortet
-    var viewerInput = true        // to tryk i billedet = næste kort (skifter ved gnid/lydstyrke)
-    var practice = false          // vis zonerne
-    var haptics = true            // lille vibration når et kort er tastet / når kortet er fundet i billedet
-
-    // Skift
-    var changeRub = true          // næste kort kommer, når tilskueren gnider på kortet
-    var changeVolume = false      // … eller når en lydstyrkeknap trykkes
+    // Kortlisten
+    var haptics = true            // lille vibration når et kort er valgt
 
     // Realisme
     var brightness = 1.0          // lys på det nye kort (gange det målte)

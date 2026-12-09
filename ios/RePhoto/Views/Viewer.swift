@@ -1,6 +1,6 @@
 // Fremviseren (som Fotos i iOS 26): zoomer ud af feltet i gitteret og tilbage igen, bladr mellem billeder,
 // træk ned for at lukke, tryk for at skjule knapperne, knib/dobbelttryk for at zoome. Miniaturebånd nederst,
-// LIVE-mærke på Live Photos. På billedet med kortet: to tryk = næste kort, gnid på kortet / lydstyrke = skift.
+// LIVE-mærke på Live Photos. Billedet med kortet opfører sig som alle andre billeder.
 import SwiftUI
 
 struct ViewerView: View {
@@ -37,10 +37,6 @@ struct ViewerView: View {
                         .offset(drag)
                 }
 
-                if app.s.practice && app.viewingTrick && app.s.viewerInput && hero == nil && !closing {
-                    ZoneOverlay(band: .viewer, suitStep: app.viewerInput.waitingForSuit)
-                }
-
                 if let r = hero, let img = ImageStore.shared.big(heroSrc) ?? ImageStore.shared.small(heroSrc) {
                     Image(decorative: img, scale: 1).resizable().scaledToFill()
                         .frame(width: r.width, height: r.height)
@@ -54,37 +50,18 @@ struct ViewerView: View {
                 }
             }
             .frame(width: size.width, height: size.height)
-            .onAppear { open(size); trackTrick() }
-            .onDisappear {
-                app.viewingTrick = false
-                app.viewerZoomed = false
-                VolumeButtons.shared.stop()
-            }
+            .onAppear { open(size) }
+            .onDisappear { app.viewerZoomed = false }
             .onChange(of: current) { _, v in
-                trackTrick()
                 if let v, hero == nil, !closing { app.heroHidden = v }
             }
-            .onChange(of: app.s.changeVolume) { _, _ in trackTrick() }
         }
         .ignoresSafeArea()
         .statusBarHidden(!chrome)
     }
 
-    /// Hold styr på, om billedet med kortet vises (indtastning, lydstyrkeknap)
-    private func trackTrick() {
-        let t = app.isTrick(idx)
-        if app.viewingTrick != t { app.viewingTrick = t; app.viewerInput.reset() }
-        if t && app.s.changeVolume {
-            let a = app
-            VolumeButtons.shared.start { a.volumePressed() }
-        } else {
-            VolumeButtons.shared.stop()
-        }
-    }
-
-    private func tapped(_ p: CGPoint) {
+    private func tapped() {
         withAnimation(.easeOut(duration: 0.18)) { chrome.toggle() }
-        app.viewerTap(p)
     }
 
     // MARK: Træk ned for at lukke

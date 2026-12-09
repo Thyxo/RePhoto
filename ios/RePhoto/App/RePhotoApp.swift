@@ -34,5 +34,6 @@ struct RootView: View {
             }
         }
         .sheet(isPresented: $app.secretOpen) { SecretPanel() }
+        .fullScreenCover(isPresented: $app.cardListOpen) { CardList() }
     }
 }

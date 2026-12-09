@@ -68,13 +68,19 @@ final class Compositor: @unchecked Sendable {
             quad = manualQuad
             found = true
         } else if let bm {
-            // de bedste kandidater; lyse firkanter (hvid forside eller hvid kant) foretrækkes
-            var best: (Quad, Double)?
-            for c in CardDetector.candidates(image).prefix(6) {
-                let s = c.score * (0.35 + Double(Self.whiteness(bm, c.quad)))
-                if best == nil || s > best!.1 { best = (c.quad, s) }
+            // Visions firkanter og CardFinders lyse områder vurderes ens (lys kant, kontrast, størrelse); en firkant
+            // inde i en større, der også ligner et kort (en pip, en hylde), taber.
+            let small = CardFinder.small(bm)
+            var cands = CardFinder.find(bm)
+            for c in CardDetector.candidates(image).prefix(8) {
+                let q = c.quad.points.map { P2($0.x * Double(w), $0.y * Double(h)) }
+                cands.append((q, CardFinder.score(small, quad: q) * (0.7 + 0.3 * min(1, c.score))))
             }
-            if let best { quad = best.0; found = true }
+            if let best = CardFinder.rank(cands).first, best.score > 0.08 {
+                let r = best.quad.map { P2($0.x / Double(w), $0.y / Double(h)) }
+                quad = Quad(tl: r[0], tr: r[1], br: r[2], bl: r[3])
+                found = true
+            }
         }
         if let bm { build(bm, turns: 0) }
     }
@@ -148,25 +154,6 @@ final class Compositor: @unchecked Sendable {
     }
 
     // MARK: Pixels
-
-    /// Gennemsnitlig lyshed (0…1) af de lyseste 60 % inde i firkanten
-    static func whiteness(_ bm: RGBA8, _ q: Quad) -> Float {
-        let src = [P2(0, 0), P2(1, 0), P2(1, 1), P2(0, 1)]
-        let dst = q.points.map { P2($0.x * Double(bm.w), $0.y * Double(bm.h)) }
-        guard let h = Homography.map(src, dst) else { return 0 }
-        var v: [Float] = []
-        for j in 0..<17 {
-            for i in 0..<12 {
-                let p = h.apply(P2(0.1 + 0.8 * Double(i) / 11, 0.1 + 0.8 * Double(j) / 16))
-                let x = min(bm.w - 1, max(0, Int(p.x))), y = min(bm.h - 1, max(0, Int(p.y)))
-                let o = (y * bm.w + x) * 4
-                v.append((0.2126 * Float(bm.px[o]) + 0.7152 * Float(bm.px[o + 1]) + 0.0722 * Float(bm.px[o + 2])) / 255)
-            }
-        }
-        v.sort()
-        let top = v.suffix(v.count * 6 / 10)
-        return top.reduce(0, +) / Float(max(1, top.count))
-    }
 
     /// Tegn et CGImage ind i 8-bit sRGB-pixels på w × h (række 0 = øverst), på en ensfarvet baggrund
     static func pixels(_ image: CGImage, w: Int, h: Int, background: UIColor) -> RGBA8? {

@@ -1,0 +1,81 @@
+// Den skjulte kortliste (3 hurtige tryk på "Bibliotek"): alle 52 kort, ét tryk = valgt, og listen lukker.
+// Bruges uset, før telefonen vises. Øverst ses fotoet med kortet, så man kan se, at kortet er fundet.
+import SwiftUI
+
+struct CardList: View {
+    @Environment(AppState.self) private var app
+    @Environment(\.dismiss) private var dismiss
+
+    private let suits: [Suit] = [.spades, .hearts, .clubs, .diamonds]
+
+    var body: some View {
+        let t = app.trick
+        VStack(spacing: 10) {
+            HStack(spacing: 12) {
+                TrickPreview(showQuad: true)
+                    .frame(width: 66, height: 88)
+                    .clipShape(RoundedRectangle(cornerRadius: 6))
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(status).font(.system(size: 15, weight: .semibold))
+                    Text("Kort: \(t.current?.label ?? "originalen")").font(.system(size: 13)).foregroundStyle(.secondary)
+                }
+                Spacer()
+                Button("Luk") { dismiss() }
+                    .font(.system(size: 16, weight: .medium))
+            }
+            .padding(.horizontal, 14)
+
+            // 4 kolonner (kulør) × 13 rækker (A … K): store felter, ét tryk
+            VStack(spacing: 4) {
+                ForEach(1...13, id: \.self) { r in
+                    HStack(spacing: 4) {
+                        ForEach(suits, id: \.rawValue) { suit in
+                            let c = Card(r, suit)
+                            Button { pick(c) } label: {
+                                Text(c.label)
+                                    .font(.system(size: 19, weight: .semibold))
+                                    .foregroundStyle(suit.isRed ? Color.red : Color.white)
+                                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                                    .background(t.current == c ? Color.accentColor.opacity(0.45) : Color.white.opacity(0.08),
+                                                in: RoundedRectangle(cornerRadius: 6))
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                }
+            }
+            .padding(.horizontal, 10)
+            .frame(maxHeight: .infinity)
+
+            Button { pick(nil) } label: {
+                Text("Originalen (intet kort)")
+                    .font(.system(size: 15, weight: .medium))
+                    .frame(maxWidth: .infinity, minHeight: 40)
+                    .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 8))
+            }
+            .buttonStyle(.plain)
+            .padding(.horizontal, 10)
+        }
+        .padding(.vertical, 8)
+        .background(Color.black.ignoresSafeArea())
+        .preferredColorScheme(.dark)
+    }
+
+    private func pick(_ c: Card?) {
+        app.choose(c)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) { dismiss() }
+    }
+
+    private var status: String {
+        let t = app.trick
+        switch t.status {
+        case .none: return RealPhotos.shared.authorized ? "Intet foto" : "Mangler adgang til fotos"
+        case .loading: return "Leder efter kortet …"
+        case .failed: return "Kunne ikke hente fotoet"
+        case .guessed: return "Kortet blev ikke fundet – justér i panelet"
+        case .found:
+            if t.current == nil { return "Kortet er fundet" }
+            return t.shown ? "Klar" : "Tegner kortet …"
+        }
+    }
+}
