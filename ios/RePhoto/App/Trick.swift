@@ -61,6 +61,8 @@ final class Trick {
     /// Hvor meget af kortet fingre o.l. dækker (0…1), og om det gamle kort er en bagside
     var fingerShare = 0.0
     var oldIsBack = false
+    /// Ny metode (beta): det gamle kort, som det blev genkendt (nil = ikke genkendt / klassisk metode)
+    var oldCard: Card?
     var rev = 0                     // tælles op, når miniaturerne skal hentes igen
 
     /// Det gitteret og fremviseren viser
@@ -104,7 +106,7 @@ final class Trick {
         // fotoet analyseres og det valgte kort tegnes i ét stræk: intet vises, før begge dele er klar
         let code = current?.code
         let (c, o) = await Task.detached(priority: .userInitiated) { () -> (Compositor, Overlay?) in
-            let c = Compositor(image: img, manualQuad: manual)
+            let c = Compositor(image: img, manualQuad: manual, method: s.method)
             return (c, code.flatMap { c.overlay($0, s: s) })
         }.value
         guard myJob == job else { return }
@@ -122,6 +124,7 @@ final class Trick {
         quad = c.quad
         fingerShare = c.fingerShare
         oldIsBack = c.oldCardIsBack
+        oldCard = c.matched.flatMap { Card.parse($0.name) }
         status = c.found ? .found : .guessed
         overlay = o
         overlayCard = o == nil ? nil : current
@@ -152,6 +155,7 @@ final class Trick {
         quad = nil
         overlay = nil
         overlayCard = nil
+        oldCard = nil
         publish()
     }
 

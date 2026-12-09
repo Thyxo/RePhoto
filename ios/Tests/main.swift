@@ -105,6 +105,53 @@ do {
     check(ranked.count == 1 && ranked[0].quad == truth, "en pip inde i kortet vælges aldrig")
 }
 
+// 3b. Ny metode (CardMatch): kortet er mørkere end baggrunden (modlys) og skråt; det gamle kort genkendes
+do {
+    func makeArt(_ f: (Double, Double) -> (Int, Int, Int)) -> RGBA8 {
+        var a = RGBA8(w: 180, h: 251)
+        for y in 0..<251 { for x in 0..<180 {
+            let c = f((Double(x) + 0.5) / 180, (Double(y) + 0.5) / 251)
+            let o = (y * 180 + x) * 4
+            a.px[o] = UInt8(c.0); a.px[o + 1] = UInt8(c.1); a.px[o + 2] = UInt8(c.2); a.px[o + 3] = 255
+        }}
+        return a
+    }
+    let white = (255, 255, 255)
+    let diamond = makeArt { u, v in abs(u - 0.5) * 1.4 + abs(v - 0.5) < 0.2 ? (200, 20, 30) : white }
+    let corners = makeArt { u, v in
+        ((u > 0.08 && u < 0.2 && v > 0.06 && v < 0.2) || (u > 0.8 && u < 0.92 && v > 0.8 && v < 0.94)) ? (20, 20, 20) : white }
+    let topPip = makeArt { u, v in (u - 0.5) * (u - 0.5) + (v - 0.3) * (v - 0.3) < 0.012 ? (200, 20, 30) : white }
+    let lib = CardMatch.Library(arts: [("1D", diamond), ("2S", corners), ("3H", topPip)])
+    let truth = [P2(120, 90), P2(330, 104), P2(318, 398), P2(108, 386)]
+    let rc = [P2(0, 0), P2(1, 0), P2(1, 1), P2(0, 1)]
+    let toCard = Homography.map(truth, rc)!
+    let W = 450, H = 500
+    var img = RGBA8(w: W, h: H)
+    for y in 0..<H { for x in 0..<W {
+        var c = (225, 228, 232)          // lyst loft bag kortet
+        let uv = toCard.apply(P2(Double(x) + 0.5, Double(y) + 0.5))
+        if uv.x >= 0, uv.x < 1, uv.y >= 0, uv.y < 1 {
+            let k = (min(250, Int(uv.y * 251)) * 180 + min(179, Int(uv.x * 180))) * 4
+            // kortet i skygge: papiret ≈ 150
+            c = (Int(corners.px[k]) * 150 / 255, Int(corners.px[k + 1]) * 150 / 255, Int(corners.px[k + 2]) * 145 / 255)
+        }
+        let o = (y * W + x) * 4
+        img.px[o] = UInt8(c.0); img.px[o + 1] = UInt8(c.1); img.px[o + 2] = UInt8(c.2); img.px[o + 3] = 255
+    }}
+    let r = CardMatch.locate(img, library: lib)
+    check(r?.name == "2S", "det gamle kort genkendes (\(r?.name ?? "intet"), \(r?.score ?? 0))")
+    let merr = r.map { m in zip(m.quad, truth).map { ($0 - $1).length }.max()! } ?? 999
+    check(merr < 3, "hjørnerne passer (fejl \(String(format: "%.1f", merr)) px)")
+    // et foto uden kort: intet findes
+    var empty = RGBA8(w: 300, h: 300)
+    for i in 0..<(300 * 300) { empty.px[i * 4] = 120; empty.px[i * 4 + 1] = 130; empty.px[i * 4 + 2] = 140; empty.px[i * 4 + 3] = 255 }
+    check(CardMatch.locate(empty, library: lib) == nil, "intet kort = intet resultat")
+    // kendt tryk: kun hvor kortet har tryk
+    let ink = CardSwap.inkOf(corners, rot: false, cw: 179, ch: 250, m: 12)
+    let rw = 179 + 24
+    check(ink[(12 + 30) * rw + 12 + 25] && !ink[(12 + 125) * rw + 12 + 90], "det gamle tryk kendes fra skabelonen")
+}
+
 // 4. Blandingen
 let mix = Shuffle.pool(count: 100, length: 250, seed: 7)
 check(mix.count == 250 && Set(mix).count == 100, "blanding bruger hele puljen")

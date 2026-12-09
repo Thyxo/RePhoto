@@ -13,11 +13,18 @@ photo, quad, card, out = sys.argv[1:5]
 swiftc = os.environ.get("SWIFTC", "swiftc")
 tmp = tempfile.mkdtemp()
 exe = os.path.join(tmp, "demo")
-model = [os.path.join(root, "ios/RePhoto/Model", f) for f in ("CardSwap.swift", "CardFinder.swift", "Homography.swift", "Quad.swift")]
+model = [os.path.join(root, "ios/RePhoto/Model", f) for f in ("CardSwap.swift", "CardFinder.swift", "CardMatch.swift", "Homography.swift", "Quad.swift")]
 subprocess.check_call([swiftc, "-O", *model, os.path.join(root, "ios/Tests/Demo/main.swift"), "-o", exe,
                        "-module-cache-path", os.path.join(tmp, "mc")], stderr=subprocess.DEVNULL)
 im = np.array(ImageOps.exif_transpose(Image.open(photo)).convert("RGBA"))
 art = np.array(Image.open(os.path.join(root, "ios/RePhoto/Resources/Cards", card + ".png")).convert("RGBA"))
+if quad == "match":
+    cd = os.path.join(tmp, "cards"); os.makedirs(cd)
+    for f in sorted(os.listdir(os.path.join(root, "ios/RePhoto/Resources/Cards"))):
+        if not f.endswith(".png") or "back" in f.lower(): continue
+        a = np.array(Image.open(os.path.join(root, "ios/RePhoto/Resources/Cards", f)).convert("RGBA"))
+        a.tofile(os.path.join(cd, "%s_%d_%d.rgba" % (f[:-4], a.shape[1], a.shape[0])))
+    os.environ["MATCHDIR"] = cd
 im.tofile(os.path.join(tmp, "p.rgba")); art.tofile(os.path.join(tmp, "a.rgba"))
 r = subprocess.run([exe, os.path.join(tmp, "p.rgba"), str(im.shape[1]), str(im.shape[0]), quad,
                     os.path.join(tmp, "a.rgba"), str(art.shape[1]), str(art.shape[0]), os.path.join(tmp, "o.rgba"),

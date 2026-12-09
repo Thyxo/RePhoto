@@ -11,7 +11,7 @@ Basis og fælles regler: https://github.com/Thyxo/Thyxo (guides/magi.md og guide
 
 ## Arkitektur
 
-- `ios/RePhoto/Model/`: ren Swift. `Card` (parser: "KH", "10♦", "hjerter dame", "queen of hearts"), `Quad` (kortets hjørner), `Homography`, `CardFinder` (finder kortet: lyst område med kortform, prøvet med og uden kant-snit + point til alle bud, også Visions), `CardSwap` (selve kortskiftet: kanter, skygge-kort af det hvide papir, farver, skarphed, fingre), `Settings`, `Shuffle`.
+- `ios/RePhoto/Model/`: ren Swift. `Card` (parser: "KH", "10♦", "hjerter dame", "queen of hearts"), `Quad` (kortets hjørner), `Homography`, `CardFinder` (finder kortet: lyst område med kortform, prøvet med og uden kant-snit + point til alle bud, også Visions), `CardMatch` (ny metode, beta, `Settings.method = "match"`: Hough-linjer → firkanter → genkendelse blandt de 52 kort (korrelation af lys + rødt) → hjørner finjusteret på skabelon + kanter; afviser < 0,55, så bruges den klassiske), `CardSwap` (selve kortskiftet: kanter, skygge-kort af det hvide papir, farver, skarphed, fingre), `Settings`, `Shuffle`.
 - `ios/RePhoto/Compositor/`: `CardDetector` (Vision: rektangler), `Compositor` (CGImage ↔ `RGBA8`, vælger kortet med `CardFinder.rank`, kalder `CardSwap`). Laver et lille gennemsigtigt lag over kortets område, så et skift er øjeblikkeligt.
 - `CardFinder`/`CardSwap` testes på rigtige fotos uden iPhone: `scripts/cardswap-demo.py foto.jpg auto KS ud.jpg` (eller fire hjørner) (laver også `ud-maske.png`: rødt = bevares, blåt = gammelt tryk).
 - `ios/RePhoto/App/`: `AppState` (bibliotek, kortvalg, relæ), `Trick` (billedet med kortet: det valgte kort huskes i UserDefaults `rephoto.card` og lægges på hvert nyt foto, miniaturer).
@@ -30,6 +30,7 @@ Basis og fælles regler: https://github.com/Thyxo/Thyxo (guides/magi.md og guide
 - Hjørnernes rækkefølge er **kortets** (øverst v, øverst h, nederst h, nederst v), ikke billedets. `portrait()` drejer liggende kort.
 - `CardSwap` finder fingeren to gange: anden gang må rødt tryk kun være så mættet som kortets eget rød (målt væk fra fingeren); kort uden rødt har intet rødt tryk. Ellers bliver rød hud ved neglene til hvidt papir.
 - `CardSwap` regner lineært (sRGB-kurven fjernet). Kortbillederne er sRGB; `artRed`/`artBlack` er deres rød og sort. Skiftes kortbillederne, så mål dem igen.
+- `CardMatch.ncc` centrerer lys og rødt hver for sig (ellers giver forskellen mellem kanalerne ~0,97 for alt). Finjusteringen har kant-kontrast med (`edgeFit`), ellers trækker et es med lidt tryk hjørnerne skævt. `CardArt.library` er nedskaleret til 180 × 251 (hukommelse). Med genkendt kort får `CardSwap` `oldArt`/`oldRot`: kun pixels hvor det gamle kort har tryk kan være tryk (`known`).
 - `CardSwap.init` laver al analysen; `render()` kun læser, så den kan køre på flere tråde.
 - Kopier gemt fra panelet huskes (`RealPhotos.copies`) og vælges aldrig som billedet med kortet.
 - Miniaturen af billedet med kortet kommer fra `TrickThumbs` (ImageStore spørger den først). Gitteret genindlæser via `trick.rev` + `trick.staleSrcs`.

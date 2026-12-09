@@ -9,10 +9,25 @@ func load(_ p: String, _ w: Int, _ h: Int) -> RGBA8 {
 let photo = load(a[1], Int(a[2])!, Int(a[3])!)
 var t = Date()
 var q: [P2]
-if a[4] == "auto" {
+var oldName: String? = nil, oldRot = false, oldArt: RGBA8? = nil
+CardSwap.debug = ProcessInfo.processInfo.environment["CSDEBUG"] != nil
+CardFinder.debug = ProcessInfo.processInfo.environment["CFDEBUG"] != nil
+if a[4] == "match" {
+    // ny metode (beta): kanter + genkendelse blandt de 52 kort (mappe med NAVN_B_H.rgba)
+    CardMatch.debug = true
+    let dir = ProcessInfo.processInfo.environment["MATCHDIR"]!
+    var arts: [(name: String, art: RGBA8)] = []
+    for f in try! FileManager.default.contentsOfDirectory(atPath: dir).sorted() {
+        let p = f.replacingOccurrences(of: ".rgba", with: "").split(separator: "_")
+        arts.append((String(p[0]), load(dir + "/" + f, Int(p[1])!, Int(p[2])!)))
+    }
+    let lib = CardMatch.Library(arts: arts)
+    guard let r = CardMatch.locate(photo, library: lib) else { print("intet kort fundet (match)"); exit(1) }
+    print(String(format: "match %.3f %@%@ %.0f ms", r.score, r.name, r.rot ? " vendt" : "", Date().timeIntervalSince(t) * 1000),
+          r.quad.map { String(format: "%.1f,%.1f", $0.x, $0.y) }.joined(separator: " "))
+    q = r.quad; oldName = r.name; oldRot = r.rot; oldArt = lib.arts[r.index].art
+} else if a[4] == "auto" {
     // find kortet selv (som appen gør uden Vision)
-    CardSwap.debug = ProcessInfo.processInfo.environment["CSDEBUG"] != nil
-    CardFinder.debug = ProcessInfo.processInfo.environment["CFDEBUG"] != nil
     let found = CardFinder.find(photo)
     print(String(format: "find %.0f ms", Date().timeIntervalSince(t) * 1000))
     for c in found.prefix(5) {
@@ -26,7 +41,7 @@ if a[4] == "auto" {
 }
 let art = load(a[5], Int(a[6])!, Int(a[7])!)
 t = Date()
-guard let sw = CardSwap(image: photo, quad: q, refine: true) else { print("ingen"); exit(1) }
+guard let sw = CardSwap(image: photo, quad: q, refine: oldName == nil, oldArt: ProcessInfo.processInfo.environment["NOKNOWN"] == nil ? oldArt : nil, oldRot: oldRot) else { print("ingen"); exit(1) }
 print(String(format: "analyse %.0f ms", Date().timeIntervalSince(t) * 1000))
 print("quad", sw.quad.map { String(format: "%.1f,%.1f", $0.x, $0.y) }.joined(separator: " "), "refined", sw.refined)
 print("rect", sw.cw, sw.ch, "hvid%", sw.whiteFraction, "rød", sw.redInk as Any, "sort", sw.blackLevel, "støj", sw.noiseSigma, "blur", sw.blurSigma, "hvid", sw.whiteLevel, "finger", sw.fingerPixels)

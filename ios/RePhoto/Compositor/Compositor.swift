@@ -32,6 +32,17 @@ enum CardArt {
         return bm
     }
 
+    /// Alle 52 forsider, nedskaleret (180 × 251), til genkendelse af det gamle kort (ny metode, beta)
+    static let library: CardMatch.Library = {
+        var arts: [(name: String, art: RGBA8)] = []
+        for c in Card.all {
+            guard let u = url(c.code), let src = UIImage(contentsOfFile: u.path)?.cgImage,
+                  let bm = Compositor.pixels(src, w: 180, h: 251, background: .white) else { continue }
+            arts.append((c.code, bm))
+        }
+        return CardMatch.Library(arts: arts)
+    }()
+
     static func uiImage(_ name: String) -> UIImage? {
         guard let u = url(name) else { return nil }
         return UIImage(contentsOfFile: u.path)
@@ -53,8 +64,12 @@ final class Compositor: @unchecked Sendable {
     private var swap: CardSwap?
     private var swapTurns = 0
     private var manual: Bool
+    /// Ny metode (beta): det gamle kort er genkendt (navn, og om det vender på hovedet i forhold til `quad`)
+    private(set) var matched: (name: String, rot: Bool, score: Double)?
 
-    init(image: CGImage, manualQuad: Quad?) {
+    /// `method`: "classic" (lyse områder + Vision) eller "match" (beta: kanter + genkendelse blandt de 52 kort;
+    /// findes intet sikkert kort, bruges den klassiske)
+    init(image: CGImage, manualQuad: Quad?, method: String = "classic") {
         let w = image.width, h = image.height
         let bm = Self.pixels(image, w: w, h: h, background: .black)
         baseCG = bm.flatMap { Self.cgImage($0, premultiplied: false) } ?? image
@@ -67,7 +82,18 @@ final class Compositor: @unchecked Sendable {
         if let manualQuad {
             quad = manualQuad
             found = true
-        } else if let bm {
+        } else if let bm, method == "match" {
+            let vision = CardDetector.candidates(image).prefix(8).map { c in
+                c.quad.points.map { P2($0.x * Double(w), $0.y * Double(h)) }
+            }
+            if let r = CardMatch.locate(bm, extra: Array(vision), library: CardArt.library) {
+                let n = r.quad.map { P2($0.x / Double(w), $0.y / Double(h)) }
+                quad = Quad(tl: n[0], tr: n[1], br: n[2], bl: n[3])
+                found = true
+                matched = (r.name, r.rot, r.score)
+            }
+        }
+        if !found, !manual, let bm {
             // Visions firkanter og CardFinders lyse områder vurderes ens (lys kant, kontrast, størrelse); en firkant
             // inde i en større, der også ligner et kort (en pip, en hylde), taber.
             let small = CardFinder.small(bm)
@@ -96,7 +122,12 @@ final class Compositor: @unchecked Sendable {
 
     private func build(_ bm: RGBA8, turns: Int) {
         let q = quad.rotated(turns).points.map { P2($0.x * Double(W), $0.y * Double(H)) }
-        swap = CardSwap(image: bm, quad: q, refine: !manual && found)
+        if let mt = matched, turns % 2 == 0, let old = CardArt.pixels(mt.name) {
+            // kortet er genkendt: hjørnerne er allerede præcise, og det vides, hvor det gamle tryk er
+            swap = CardSwap(image: bm, quad: q, refine: false, oldArt: old, oldRot: mt.rot != (turns % 4 == 2))
+        } else {
+            swap = CardSwap(image: bm, quad: q, refine: !manual && found)
+        }
         swapTurns = turns
         // de finjusterede hjørner bruges fremover (rammen i panelet, gnid på kortet)
         if let s = swap, s.refined {

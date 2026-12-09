@@ -45,12 +45,13 @@ Kortet kan også komme via **relæet** (fx fra Fake Google, Noter+ eller en Genv
 ## Sådan virker tricket
 
 - **Kortet findes** to veje: Vision (rektangler) og appens egen søgning efter det største lyse område med et korts form (`CardFinder`, virker også når en finger dækker et hjørne). Alle bud får point for en lys kant hele vejen rundt, kontrast til baggrunden og størrelse; et bud inde i et andet (en pip, et halvt kort) taber. Derefter findes **kanterne præcist** (den skarpeste overgang langs hver kant). Finder den forkert, justeres hjørnerne i panelet (gemmes pr. foto).
+- **Ny metode (beta)**, panelet → "Find kortet: Ny (beta)" (`CardMatch`): kortets fire lige kanter findes (Hough-linjer, også når kortet er mørkere end baggrunden, fx i modlys), og hvert bud sammenlignes med alle 52 Bicycle-kort. Det bedste kort lægges ned over fotoet, og hjørnerne flyttes, til tryk og kanter passer (fingre tæller ikke med). Så er hjørnerne præcise, alt der ikke er et kort falder fra, og det vides, hvor det gamle tryk er: kun dér kan noget blive til "tryk" (skygger og hud kan ikke). Panelet viser det genkendte kort. Andre kortspil (fx Tally-Ho) genkendes ikke; så bruges den klassiske.
 - **Kun trykket skiftes.** Det gamle korts hvide papir viser præcis, hvordan lyset falder (farvetone, skygger, blank flade). Det måles og glattes ud under trykket ("skygge-kortet"). Det nye kort tegnes som skygge-kortet × det nye tryk. Hvor det gamle kort var hvidt, bliver **fotoets egen støj** liggende, så papiret er pixel for pixel det samme. Hvor det gamle tryk var, lånes kornet fra hvidt papir længere væk, og den lyse kant, kameraets skarphedsfilter laver rundt om trykket, bruges ikke (ellers ses "spøgelseslinjer" af det gamle kort).
 - **Farverne** måles på det gamle tryk væk fra fingeren: det røde og det sorte, som kameraet så dem. Det nye korts rød og sort får samme farve. Havde det gamle kort intet rødt (♣/♠), kan rød hud ved neglene aldrig blive til "tryk".
 - **Skarphed** måles på kanterne af det gamle tryk, og det nye kort sløres lige så meget + kameraets skarphedsfilter og korn.
 - **Fingre og andet over kortet:** alt der ikke er papir eller tryk, og som hænger sammen med kortets kant, bliver liggende (fingre, skygger, baggrund ved hjørnerne). Er det gamle kort en bagside, findes fingre på hudfarven.
 - Kortet er et lille lag oven på fotoet, så det kan zoomes skarpt.
-- Prøv selv uden iPhone: `scripts/cardswap-demo.py foto.jpg auto KS ud.jpg` (eller fire hjørner i stedet for `auto`; kræver swiftc).
+- Prøv selv uden iPhone: `scripts/cardswap-demo.py foto.jpg auto KS ud.jpg` (eller fire hjørner i stedet for `auto`, eller `match` for den nye metode; kræver swiftc).
 
 ## Tips til et godt resultat
 
@@ -74,7 +75,7 @@ Kortet kan også komme via **relæet** (fx fra Fake Google, Noter+ eller en Genv
 | Fil | Indhold |
 |---|---|
 | `ios/project.yml` | XcodeGen (iOS 18+, `dk.thyxo.rephoto`, navn "Fotos") |
-| `ios/RePhoto/Model/` | Kort-parser, hjørner, **kortsøgning** (`CardFinder`), **kortskiftet** (`CardSwap`), indstillinger. Ren Swift |
+| `ios/RePhoto/Model/` | Kort-parser, hjørner, **kortsøgning** (`CardFinder`, ny: `CardMatch`), **kortskiftet** (`CardSwap`), indstillinger. Ren Swift |
 | `ios/RePhoto/Compositor/` | Vision (finder kortet) og billeder ↔ pixels |
 | `ios/RePhoto/App/` | App-tilstand, billedet med kortet |
 | `ios/RePhoto/Views/` | Bibliotek, fremviser (UIKit-sider med zoom), kortliste, panel, hjørne-editor |

@@ -62,6 +62,8 @@ final class CardSwap: @unchecked Sendable {
     private var keep: [Float]          // 1 = behold originalen (finger, baggrund)
     private var ramp: [Float]          // 0 ved kortets kant → 1 lidt inde
     private var inCard: [Bool]
+    /// Hvor det gamle kort har tryk (kendt fra `CardMatch`), lidt udvidet. nil = ukendt (kun fotoet bruges)
+    private var known: [Bool]?
 
     /// Målt: sort-niveau (andel af hvid), støj (lineær, pr. kanal), uskarphed (rect-pixels)
     private(set) var blackLevel: Float = 0.05
@@ -83,7 +85,9 @@ final class CardSwap: @unchecked Sendable {
     // MARK: Opsætning
 
     /// `quad`: kortets hjørner i fotoets pixels (øverst v, øverst h, nederst h, nederst v)
-    init?(image: RGBA8, quad q0: [P2], refine: Bool = true) {
+    /// `oldArt`: det gamle kort, når det er genkendt (`CardMatch`); `oldRot`: det vender på hovedet i forhold til `quad`.
+    /// Så tæller kun det som tryk, der ligger hvor kortet har tryk: skygger og hud bliver aldrig til "tryk".
+    init?(image: RGBA8, quad q0: [P2], refine: Bool = true, oldArt: RGBA8? = nil, oldRot: Bool = false) {
         guard q0.count == 4, image.w > 8, image.h > 8 else { return nil }
         imgW = image.w
         imgH = image.h
@@ -119,7 +123,29 @@ final class CardSwap: @unchecked Sendable {
         box = (x0, y0, max(1, x1 - x0), max(1, y1 - y0))
 
         shade = []; white = []; keep = []; ramp = []; inCard = []
+        if let art = oldArt { known = Self.inkOf(art, rot: oldRot, cw: cw, ch: ch, m: m) }
         analyze()
+    }
+
+    /// Det gamle korts tryk i rect-rummet (ikke-hvidt i tegningen), udvidet lidt (hjørnerne kan være en pixel ved siden af)
+    static func inkOf(_ art: RGBA8, rot: Bool, cw: Int, ch: Int, m: Int) -> [Bool] {
+        let rw = cw + 2 * m, rh = ch + 2 * m
+        var ink = [Bool](repeating: false, count: rw * rh)
+        for y in 0..<ch {
+            for x in 0..<cw {
+                var u = (Double(x) + 0.5) / Double(cw), v = (Double(y) + 0.5) / Double(ch)
+                if rot { u = 1 - u; v = 1 - v }
+                // ikke kortets kant (dér er tegningen gennemsigtig/grå)
+                if min(u, 1 - u) < 0.02 || min(v, 1 - v) < 0.015 { continue }
+                let ax = min(art.w - 1, Int(u * Double(art.w))), ay = min(art.h - 1, Int(v * Double(art.h)))
+                let k = (ay * art.w + ax) * 4
+                let al = Int(art.px[k + 3])
+                let lo = min(art.px[k], art.px[k + 1], art.px[k + 2])
+                let onWhite = (Int(lo) * al + 255 * (255 - al)) / 255
+                if onWhite < 200 { ink[(y + m) * rw + x + m] = true }
+            }
+        }
+        return dilate(ink, rw, rh, 2 + cw / 200)
     }
 
     // MARK: Ret op
@@ -448,7 +474,7 @@ final class CardSwap: @unchecked Sendable {
             queue.reserveCapacity(n / 8)
             // tæt på trykket (≈ 1 % af kortet) og lyst = trykkets bløde kant og farvestøj fra JPEG, ikke en finger
             var preInk = [Bool](repeating: false, count: n)
-            for i in 0..<n where inCard[i] && !raw[i] && inkLike(i, redG, black) { preInk[i] = true }
+            for i in 0..<n where inCard[i] && !raw[i] && inkLike(i, redG, black) && (known?[i] ?? true) { preInk[i] = true }
             let nearInk = Self.dilate(preInk, rw, rh, max(3, cw / 90))
 
             func floods(_ j: Int) -> Bool {

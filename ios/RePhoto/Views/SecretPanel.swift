@@ -28,12 +28,19 @@ struct SecretPanel: View {
                             Text(statusText).font(.headline)
                             Text("Kort: \(trick.current?.label ?? "originalen")")
                                 .font(.subheadline)
+                            if let old = trick.oldCard {
+                                Text("Gammelt kort: \(old.label) (beta)").font(.footnote).foregroundStyle(.secondary)
+                            }
                             if trick.ready {
                                 Text(trick.oldIsBack ? "Bagside: fingre findes på hudfarven" : (trick.fingerShare > 0.005 ? "Finger over kortet bevares" : "Ingen finger over kortet"))
                                     .font(.footnote).foregroundStyle(.secondary)
                             }
                             if !app.status.isEmpty { Text(app.status).font(.footnote).foregroundStyle(.secondary) }
                         }
+                    }
+                    Picker("Find kortet", selection: $app.s.method) {
+                        Text("Klassisk").tag("classic")
+                        Text("Ny (beta)").tag("match")
                     }
                     if trick.base != nil {
                         Button("Justér kortets hjørner …") { editing = true }
@@ -50,7 +57,7 @@ struct SecretPanel: View {
                         Button("Giv adgang til fotos") { Task { await app.requestPhotos() } }
                     }
                 } header: { Text("Billedet") } footer: {
-                    Text("Det nyeste foto i kamerarullen bruges. Tag billedet med den rigtige Kamera-app, og åbn så denne app. Grøn ramme = kortet.")
+                    Text("Det nyeste foto i kamerarullen bruges. Tag billedet med den rigtige Kamera-app, og åbn så denne app. Grøn ramme = kortet. Ny (beta): finder kortet på dets fire kanter og genkender det gamle kort blandt de 52 (Bicycle), så hjørnerne passer præcist, også i modlys. Kan den ikke genkende kortet, bruges den klassiske.")
                 }
 
                 // MARK: Kort
@@ -171,6 +178,10 @@ struct SecretPanel: View {
     private func applyChanges() {
         let a = startSettings, b = app.s
         if a.room != b.room { app.connectRelay() }
+        if a.method != b.method {
+            let st = self.app
+            Task { st.trick.clear(); await st.pickTrickPhoto() }
+        }
         if a.itemCount != b.itemCount || a.realCount != b.realCount || a.source != b.source || a.pinnedID != b.pinnedID {
             Task { await app.reloadLibrary(force: true) }
         }
