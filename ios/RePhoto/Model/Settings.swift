@@ -16,8 +16,16 @@ struct Settings: Codable, Equatable {
     var deck = "red"              // bagside, når et kort skal vises med bagsiden op: red | blue
 
     // Falsk hjemmeskærm
-    var homeOnStart = false
-    var volumeDown = true         // lyd ned = kortet skifter (som et færdigt swipe), mens billedet vises       // appen starter i den falske hjemmeskærm
+    var homeOnStart = false       // appen starter i den falske hjemmeskærm
+    var volumeDown = true         // lyd ned = kortet skifter (som et færdigt swipe), mens billedet vises
+
+    // Kameraet (appens eget, med tegnepad)
+    var cameraOnStart = false     // appen starter i kameraet
+    var camBack = true            // bagkameraet (false = frontkameraet)
+    var camReveal = "swipeIn"     // swipe for fotos taget i appens kamera (som `reveal`): ægte først, swipe = kortet
+    var drawTrace = "none"        // strøg i søgeren: none (usynlige) | faint | clear
+    var drawPause = 0.9           // sekunder uden strøg = værdien er tegnet færdig
+    var drawHaptic = false        // lille vibration når kortet er tegnet
 
     // Kortlisten
     var haptics = true            // lille vibration når et kort er valgt

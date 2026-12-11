@@ -74,6 +74,33 @@ struct SecretPanel: View {
                     Text("Hurtigere: hold 0,5 sek. på \"Bibliotek\" = kortlisten. Kortet huskes og lægges også på et foto, der tages bagefter. Fake → ægte: billedet viser det valgte kort; swipe oppefra og ned over kortet, så forsvinder det, og det ægte foto kommer frem (billedet står stille imens). Et nyt kortvalg gør klar igen. \"Originalen\" i kortlisten = nulstil.")
                 }
 
+                // MARK: Kameraet
+                Section {
+                    Button { dismiss(); app.openCamera() } label: { Label("Åbn kameraet", systemImage: "camera.fill") }
+                    Toggle("Start i kameraet", isOn: $app.s.cameraOnStart)
+                    Picker("Kamera", selection: $app.s.camBack) {
+                        Text("Bag").tag(true)
+                        Text("Front").tag(false)
+                    }
+                    Picker("Swipe (kamera-fotos)", selection: $app.s.camReveal) {
+                        Text("Ægte → fake").tag("swipeIn")
+                        Text("Fake → ægte").tag("swipe")
+                        Text("Altid fake").tag("ready")
+                    }
+                    Picker("Streg når du tegner", selection: $app.s.drawTrace) {
+                        Text("Ingen").tag("none")
+                        Text("Svag").tag("faint")
+                        Text("Tydelig").tag("clear")
+                    }
+                    Stepper(String(format: "Pause før kortet vælges: %.1f s", app.s.drawPause), value: $app.s.drawPause, in: 0.5...2.0, step: 0.1)
+                    Toggle("Lille vibration når kortet er tegnet", isOn: $app.s.drawHaptic)
+                    NavigationLink { HandwritingView() } label: {
+                        Label(app.glyphSamples.isEmpty ? "Lær min håndskrift …" : "Håndskrift: \(app.glyphSamples.count) eksempler", systemImage: "scribble")
+                    }
+                } header: { Text("Kameraet") } footer: {
+                    Text("Tryk på kortet i søgeren (gul firkant): kortet findes dér. Tag billedet. Tegnepad i søgeren: swipe mod kuløren (op ♥, venstre ♣, højre ♠, ned ♦), og tegn værdien (A, 2-10, J, Q, K). Miniaturen nederst til venstre åbner Fotos på billedet. Lyd ned = udløser. Hold øverst til venstre = kortlisten. Lær appen din håndskrift for sikker genkendelse.")
+                }
+
                 // MARK: Falsk hjemmeskærm
                 Section {
                     if app.home.ready {

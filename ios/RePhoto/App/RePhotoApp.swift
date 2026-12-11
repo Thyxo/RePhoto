@@ -49,6 +49,10 @@ struct RootView: View {
                     .allowsHitTesting(!home.launching)
                     .zIndex(20)
             }
+
+            if app.camera.open {
+                CameraView().zIndex(25)
+            }
         }
         .sheet(isPresented: $app.secretOpen) { SecretPanel() }
         .fullScreenCover(isPresented: $app.cardListOpen) { CardList() }

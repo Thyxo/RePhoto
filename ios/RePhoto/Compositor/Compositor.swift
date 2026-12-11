@@ -74,7 +74,8 @@ final class Compositor: @unchecked Sendable {
     /// `method`: "classic" (lyse områder + Vision) eller "match" (beta: kanter + genkendelse blandt de 52 kort;
     /// findes intet sikkert kort, bruges den klassiske). `attempt` > 0 ("Prøv igen"): brug det næste bud
     /// (den anden metode, så de næstbedste firkanter); efter det sidste begyndes forfra.
-    init(image: CGImage, manualQuad: Quad?, method: String = "classic", attempt: Int = 0) {
+    /// `hint`: punktet der blev trykket på i kameraet (normaliseret, origo øverst til venstre): kortet ligger dér
+    init(image: CGImage, manualQuad: Quad?, method: String = "classic", attempt: Int = 0, hint: P2? = nil) {
         let w = image.width, h = image.height
         let bm = Self.pixels(image, w: w, h: h, background: .black)
         baseCG = bm.flatMap { Self.cgImage($0, premultiplied: false) } ?? image
@@ -88,12 +89,14 @@ final class Compositor: @unchecked Sendable {
             quad = manualQuad
             found = true
         } else if let bm {
+            let near = hint.map { P2($0.x * Double(w), $0.y * Double(h)) }
             let visionAll = CardDetector.candidates(image).prefix(8)
             let vision = visionAll.map { c in c.quad.points.map { P2($0.x * Double(w), $0.y * Double(h)) } }
             // genkendelse: altid med "match", ellers kun når der prøves igen
             var match: CardMatch.Result?
             if method == "match" || attempt > 0 {
-                match = CardMatch.locate(bm, extra: Array(vision), library: CardArt.library)
+                match = CardMatch.locate(bm, extra: Array(vision), near: near, library: CardArt.library)
+                if let m = match, let near, !CardFinder.covers(m.quad, near) { match = nil }
             }
             // Visions firkanter og CardFinders lyse områder vurderes ens (lys kant, kontrast, størrelse); en firkant
             // inde i en større, der også ligner et kort (en pip, en hylde), taber.
@@ -103,6 +106,11 @@ final class Compositor: @unchecked Sendable {
                 var cands = CardFinder.find(bm)
                 for (c, q) in zip(visionAll, vision) {
                     cands.append((q, CardFinder.score(small, quad: q) * (0.7 + 0.3 * min(1, c.score))))
+                }
+                // med et tryk på kortet: kun firkanter om punktet (findes ingen, så alle)
+                if let near {
+                    let around = cands.filter { CardFinder.covers($0.quad, near) }
+                    if !around.isEmpty { cands = around }
                 }
                 let ranked = CardFinder.rank(cands)
                 for (k, c) in ranked.enumerated() where c.score > (k == 0 ? 0.08 : 0.02) && classic.count < 6 {

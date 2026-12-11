@@ -166,6 +166,9 @@ enum CardFinder {
     }
 
     /// Ligger alle `inner`s hjørner inden for `outer` (gjort `slack` større)?
+    /// Punktet ligger på firkanten (med 15 % margen: trykket kan ramme lige ved kanten)
+    static func covers(_ q: [P2], _ p: P2) -> Bool { contains(q, [p], slack: 0.15) }
+
     static func contains(_ outer: [P2], _ inner: [P2], slack: Double) -> Bool {
         let c = center(outer)
         let o = outer.map { c + ($0 - c) * (1 + slack) }

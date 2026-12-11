@@ -31,6 +31,11 @@ struct CardList: View {
                     }
                 }
                 Spacer()
+                Button { app.openCamera() } label: {
+                    Image(systemName: "camera.fill")
+                        .font(.system(size: 18))
+                        .frame(width: 40, height: 40)
+                }
                 if app.home.ready {
                     // falsk hjemmeskærm: kortet vælges med swipes
                     Button { app.startPerform() } label: {

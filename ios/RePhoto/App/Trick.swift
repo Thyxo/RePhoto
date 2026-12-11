@@ -109,10 +109,11 @@ final class Trick {
         let manual = Self.savedQuad(asset.localIdentifier)
         if attemptFor != asset.localIdentifier { attempt = 0; attemptFor = asset.localIdentifier }
         let att = attempt
+        let hint = Self.savedHint(asset.localIdentifier)
         // fotoet analyseres og det valgte kort tegnes i ét stræk: intet vises, før begge dele er klar
         let code = current?.code
         let (c, o) = await Task.detached(priority: .userInitiated) { () -> (Compositor, Overlay?) in
-            let c = Compositor(image: img, manualQuad: manual, method: s.method, attempt: att)
+            let c = Compositor(image: img, manualQuad: manual, method: s.method, attempt: att, hint: hint)
             return (c, code.flatMap { c.overlay($0, s: s) })
         }.value
         guard myJob == job else { return }
@@ -291,6 +292,27 @@ final class Trick {
 
     private static func saveCard(_ c: Card?) {
         UserDefaults.standard.set(c?.code, forKey: "rephoto.card")
+    }
+
+    /// Punktet der blev trykket på i appens kamera (kortet ligger dér), normaliseret i det opretstående foto
+    static func savedHint(_ id: String) -> P2? {
+        guard let d = UserDefaults.standard.data(forKey: "rephoto.hint." + id) else { return nil }
+        return try? JSONDecoder().decode(P2.self, from: d)
+    }
+
+    static func saveHint(_ p: P2, for id: String) {
+        if let d = try? JSONEncoder().encode(p) { UserDefaults.standard.set(d, forKey: "rephoto.hint." + id) }
+    }
+
+    /// Fotoet er taget med appens kamera
+    static func fromCamera(_ id: String) -> Bool {
+        Set(UserDefaults.standard.stringArray(forKey: "rephoto.camshots") ?? []).contains(id)
+    }
+
+    static func markCamera(_ id: String) {
+        var a = UserDefaults.standard.stringArray(forKey: "rephoto.camshots") ?? []
+        a.append(id)
+        UserDefaults.standard.set(Array(a.suffix(200)), forKey: "rephoto.camshots")
     }
 
     private static func savedQuad(_ id: String) -> Quad? {

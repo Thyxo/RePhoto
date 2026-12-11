@@ -30,6 +30,18 @@ Native Swift/SwiftUI-app, der installeres med **SideStore**. Den bygges i GitHub
 
 Kortet kan også komme via **relæet** (fx fra Fake Google, Noter+ eller en Genvej).
 
+### Appens eget kamera med tegnepad (v2.0)
+
+Hele tricket kan laves i appen. Kamera-UI'en er taget fra [digital-change](https://github.com/Thyxo/digital-change) (KameraPlus), målt på iPhones Kamera.
+
+1. **Åbn kameraet:** kamera-knappen i kortlisten, panelet (*Åbn kameraet*) eller *Start i kameraet*.
+2. **Tryk på kortet** i søgeren. Den gule firkant sætter fokus og lys dér, og appen husker punktet: kortet findes kun dér (et lyst vindue i baggrunden kan ikke vinde).
+3. **Tag billedet** (udløseren eller lyd ned). Det gemmes også i den rigtige kamerarulle.
+4. **Tegn kortet i søgeren** (usynligt): swipe mod kuløren, op ♥, venstre ♣, højre ♠, ned ♦. Tegn så værdien: A, 2-10 (eller X), J, Q, K. Efter en kort pause er kortet valgt (uden vibration).
+5. **Tryk på miniaturen** nederst til venstre: "Fotos" åbner på billedet. Det viser det ægte foto; swipe oppefra og ned (eller lyd ned), og kortet kommer frem (*Swipe (kamera-fotos)* i panelet).
+
+Hold øverst til venstre i kameraet = kortlisten. **Lær appen din håndskrift** (panelet → *Lær min håndskrift*: hver værdi 3 gange, ca. 1 min.). Genkendelsen bliver langt sikrere. *Øv* viser, hvad der blev læst. Panelet: streg (Ingen, Svag, Tydelig), pause før kortet vælges, lille vibration, bag- eller frontkamera.
+
 ### Falsk hjemmeskærm (kortet indtastes med swipes)
 
 Samme hjemmeskærm og samme kort-input som i dine webapps (Stopwatch+, `fakehome.js`), bygget nativt ind i appen.

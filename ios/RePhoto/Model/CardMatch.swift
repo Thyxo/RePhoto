@@ -441,12 +441,17 @@ enum CardMatch {
     }
 
     /// Find kortet: kanter, lyse områder og evt. Visions firkanter (`extra`) prøves alle mod de 52 kort
-    static func locate(_ img: RGBA8, extra: [[P2]] = [], library: Library) -> Result? {
+    /// `near`: et punkt på kortet (i fotoets pixels, fra tryk i kameraet): kun firkanter om punktet prøves
+    static func locate(_ img: RGBA8, extra: [[P2]] = [], near: P2? = nil, library: Library) -> Result? {
         let t0 = Date()
         let coarse = plane(img, maxSide: 480)
         var cands: [[P2]] = lineQuads(coarse).map(\.quad)
         cands += CardFinder.find(img).prefix(10).map(\.quad)
         cands += extra
+        if let near {
+            let around = cands.filter { CardFinder.covers($0, near) }
+            if !around.isEmpty { cands = around }
+        }
         let small = library.templates(gw: 24, gh: 34)
         var scored: [(q: [P2], index: Int, rot: Bool, score: Double)] = []
         for q in cands {

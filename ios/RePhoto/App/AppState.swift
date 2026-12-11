@@ -12,7 +12,7 @@ struct Tile {
 
 @MainActor @Observable
 final class AppState {
-    var s = Settings.load() { didSet { if s != oldValue { s.save(); trick.setMode(s.reveal) } } }
+    var s = Settings.load() { didSet { if s != oldValue { s.save(); applyMode() } } }
 
     var tiles: [Tile] = []
     var dates: [Date] = []
@@ -44,6 +44,18 @@ final class AppState {
     /// Den falske hjemmeskærm (kort-input via swipes, se FakeHome)
     let home = FakeHome()
 
+    /// Appens eget kamera med tegnepad (se Camera.swift, Sketch.swift)
+    let camera = CameraModel()
+    /// Egne eksempler på håndskrift ("Lær min håndskrift")
+    var glyphSamples: [Glyphs.Sample] = AppState.loadGlyphs() {
+        didSet { saveGlyphs(); userTemplates = Glyphs.templates(user: glyphSamples) }
+    }
+    /// Sidst tegnede kort (til "Øv")
+    var lastDrawn = ""
+    @ObservationIgnored private var userTemplates = Glyphs.templates(user: AppState.loadGlyphs())
+    @ObservationIgnored private var sketch = SketchInput()
+    @ObservationIgnored private var sketchTask: Task<Void, Never>?
+
     /// Zoom-niveauer (kolonner) som i Fotos
     let levels = [3, 5, 15, 30]
 
@@ -52,8 +64,9 @@ final class AppState {
     func start() async {
         guard !started else { return }
         started = true
-        trick.setMode(s.reveal)
-        if s.homeOnStart && home.ready { home.perform() }
+        applyMode()
+        camera.onSaved = { [weak self] _ in Task { await self?.reloadLibrary(force: true) } }
+        if s.cameraOnStart { openCamera() } else if s.homeOnStart && home.ready { home.perform() }
         if s.volumeDown { VolumeButton.shared.start() }
         if s.seed == 0 { s.seed = UInt64.random(in: 1...UInt64.max / 2) }
         ImageStore.shared.preloadSmall()
@@ -114,6 +127,13 @@ final class AppState {
             return
         }
         await trick.prepare(asset: asset, src: src, s: s)
+        applyMode()
+    }
+
+    /// Fotos fra appens kamera har deres egen swipe-måde (standard: ægte først, swipe = kortet)
+    func applyMode() {
+        let cam = trick.assetID.map(Trick.fromCamera) ?? false
+        trick.setMode(cam ? s.camReveal : s.reveal)
     }
 
     /// "Prøv igen": glem justerede hjørner, analysér fotoet forfra og brug det næste bud på kortet
@@ -166,6 +186,64 @@ final class AppState {
     func homeSecret() {
         home.exit()
         cardListOpen = true
+    }
+
+    // MARK: Kameraet
+
+    func openCamera() {
+        cardListOpen = false
+        secretOpen = false
+        viewerIndex = nil
+        if home.performing { home.exit() }
+        sketch.reset()
+        Task { await camera.show(front: !s.camBack) }
+    }
+
+    /// Miniaturen i kameraet: Fotos åbner på det nyeste foto (når det er gemt)
+    func cameraToPhotos() {
+        Task {
+            var n = 0
+            while camera.saving && n < 60 { try? await Task.sleep(for: .milliseconds(50)); n += 1 }
+            await reloadLibrary(force: false)
+            camera.hide()
+            if realLoaded > 0, !tiles.isEmpty { viewerIndex = tiles.count - 1 }
+        }
+    }
+
+    /// Hold øverst til venstre i kameraet: kortlisten
+    func cameraSecret() {
+        camera.hide()
+        cardListOpen = true
+    }
+
+    /// Et strøg i søgeren: kulør-swipe, så værdien; efter en pause vælges kortet (uden vibration som standard)
+    func sketchStroke(_ pts: [P2]) {
+        sketchTask?.cancel()
+        let now = Date().timeIntervalSince1970
+        if sketch.add(pts, at: now) != nil { return }
+        guard sketch.waitingForValue, !sketch.strokes.isEmpty else { return }
+        let pause = max(0.4, s.drawPause)
+        sketchTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(pause))
+            guard !Task.isCancelled else { return }
+            self?.finishSketch()
+        }
+    }
+
+    private func finishSketch() {
+        guard let code = sketch.finish(templates: userTemplates), let c = Card.parse(code) else { return }
+        lastDrawn = c.label
+        trick.setCurrent(c, s: s)
+        if s.drawHaptic { UIImpactFeedbackGenerator(style: .soft).impactOccurred(intensity: 0.5) }
+    }
+
+    private static func loadGlyphs() -> [Glyphs.Sample] {
+        guard let d = UserDefaults.standard.data(forKey: "rephoto.glyphs") else { return [] }
+        return (try? JSONDecoder().decode([Glyphs.Sample].self, from: d)) ?? []
+    }
+
+    private func saveGlyphs() {
+        if let d = try? JSONEncoder().encode(glyphSamples) { UserDefaults.standard.set(d, forKey: "rephoto.glyphs") }
     }
 
     /// Panik / nulstil: originalen igen.

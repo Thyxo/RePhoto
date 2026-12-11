@@ -204,6 +204,59 @@ do {
     check((try? HomeSetupFile.parse(Data("{\"type\":\"x\"}".utf8))) == nil, "hjemmeskærm: forkert fil afvises")
 }
 
+// 3d. Tegnepad i kameraet: kulør-swipe og tegnet værdi
+do {
+    check(SketchInput.suit([P2(100, 300), P2(102, 200), P2(101, 120)]) == "H", "swipe op = hjerter")
+    check(SketchInput.suit([P2(300, 200), P2(150, 205)]) == "C", "swipe venstre = klør")
+    check(SketchInput.suit([P2(50, 200), P2(220, 190)]) == "S", "swipe højre = spar")
+    check(SketchInput.suit([P2(100, 100), P2(110, 260)]) == "D", "swipe ned = ruder")
+    check(SketchInput.suit([P2(100, 100), P2(120, 130)]) == nil, "kort strøg er ikke en kulør")
+    check(SketchInput.suit([P2(0, 0), P2(100, 100), P2(0, 200)]) == nil, "krumt strøg er ikke en kulør")
+
+    // skabelonerne tegnet lidt skævt, strakt, drejet og bølget (som en hånd) genkendes alle
+    func hand(_ strokes: [[P2]], _ k: Int) -> [[P2]] {
+        let sh = [0.12, -0.1, 0.05][k % 3], sx = [1.15, 0.85, 1.0][k % 3] * 140, sy = 150.0, rot = [0.08, -0.06, 0.0][k % 3]
+        return strokes.map { st in
+            var pts: [P2] = []
+            for i in 0..<st.count {
+                pts.append(st[i])
+                if i + 1 < st.count { for j in 1..<4 { pts.append(st[i] + (st[i + 1] - st[i]) * (Double(j) / 4)) } }
+            }
+            return pts.map { p in
+                let x = (p.x + sh * p.y) * sx, y = p.y * sy
+                let q = P2(x * cos(rot) - y * sin(rot), x * sin(rot) + y * cos(rot))
+                return P2(q.x + 3 * sin(q.y * 0.04 + Double(k)), q.y + 3 * sin(q.x * 0.035 + 1))
+            }
+        }
+    }
+    var wrong: [String] = []
+    for k in 0..<3 {
+        for (v, sh) in Glyphs.shapes {
+            let r = Glyphs.recognize(hand(sh, k))
+            if r?.value != v { wrong.append("\(Glyphs.name(v))→\(r.map { Glyphs.name($0.value) } ?? "-")") }
+        }
+    }
+    check(wrong.isEmpty, "alle værdier genkendes (\(wrong.joined(separator: " ")))")
+
+    // forløbet: kulør, så værdien, så kortet; derefter klar til et nyt
+    var pad = SketchInput()
+    check(pad.add([P2(200, 400), P2(200, 250)], at: 0) == "H", "pad: kulør valgt")
+    check(pad.waitingForValue, "pad: venter på værdi")
+    for st in hand(Glyphs.shapes.first { $0.0 == 12 }!.1, 0) { pad.add(st, at: 1) }
+    check(pad.finish() == "QH", "pad: tegnet Q efter swipe op = QH")
+    check(!pad.waitingForValue, "pad: klar til et nyt kort")
+    check(pad.add([P2(0, 0), P2(5, 5)], at: 2) == nil && !pad.waitingForValue, "pad: et prik uden kulør gør intet")
+    pad.add([P2(300, 100), P2(100, 100)], at: 3)
+    pad.add([P2(0, 0), P2(1, 1)], at: 20)       // for længe efter swipet: forfra
+    check(!pad.waitingForValue || pad.finish() != nil, "pad: timeout")
+
+    // egne eksempler gemmes som JSON og bruges
+    let mine = [Glyphs.Sample(v: 7, s: [[P2(0, 0), P2(1, 0), P2(0.2, 1)]])]
+    let data = try! JSONEncoder().encode(mine)
+    let back = try! JSONDecoder().decode([Glyphs.Sample].self, from: data)
+    check(back == mine && Glyphs.templates(user: back).count == Glyphs.templates.count + 1, "egne eksempler gemmes")
+}
+
 // 4. Blandingen
 let mix = Shuffle.pool(count: 100, length: 250, seed: 7)
 check(mix.count == 250 && Set(mix).count == 100, "blanding bruger hele puljen")

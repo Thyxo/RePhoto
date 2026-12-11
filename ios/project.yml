@@ -7,7 +7,7 @@ options:
   createIntermediateGroups: true
 settings:
   base:
-    MARKETING_VERSION: "1.9.0"
+    MARKETING_VERSION: "2.0.0"
     CURRENT_PROJECT_VERSION: "1"
     SWIFT_VERSION: "5.0"
 targets:
@@ -36,6 +36,7 @@ targets:
         LSRequiresIPhoneOS: true
         NSPhotoLibraryUsageDescription: Fotos viser billederne i dit bibliotek.
         NSPhotoLibraryAddUsageDescription: Fotos gemmer billeder i dit bibliotek.
+        NSCameraUsageDescription: Kameraet bruges til at tage billeder.
         UILaunchScreen: {}
         UIRequiresFullScreen: true
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
