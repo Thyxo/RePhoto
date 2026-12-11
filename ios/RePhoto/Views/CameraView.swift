@@ -467,7 +467,10 @@ private struct ThumbnailButton: View {
     var body: some View {
         let cam = app.camera
         ZStack {
-            if let t = cam.thumbnail {
+            // kortet er tegnet på det sidste foto: miniaturen viser det skiftede kort
+            if let t = app.trick.thumb, t.id == cam.lastID {
+                Image(uiImage: UIImage(cgImage: t.image)).resizable().scaledToFill()
+            } else if let t = cam.thumbnail {
                 Image(uiImage: t).resizable().scaledToFill()
             } else {
                 CamL.pillBG

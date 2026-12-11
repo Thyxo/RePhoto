@@ -139,6 +139,8 @@ final class CameraModel {
     var flipping = false
     var flipAngle = 0.0
     var thumbnail: UIImage?
+    /// Id på det sidst gemte foto (miniaturen viser kortet, når det er skiftet på netop det)
+    var lastID: String?
     /// Det sidst trykkede punkt (normaliseret i det opretstående foto)
     var hint: P2?
     /// Gemmer lige nu (miniaturen åbner først Fotos, når fotoet ligger i biblioteket)
@@ -159,7 +161,10 @@ final class CameraModel {
         guard await CameraSession.requestAccess() else { denied = true; return }
         denied = false
         session.start(front: front)
-        if thumbnail == nil { thumbnail = await Self.newestThumbnail() }
+        if thumbnail == nil {
+            lastID = RealPhotos.shared.newestID()
+            thumbnail = await Self.newestThumbnail()
+        }
         if volumeObserver == nil {
             volumeObserver = NotificationCenter.default.addObserver(forName: VolumeButton.down, object: nil, queue: .main) { [weak self] _ in
                 MainActor.assumeIsolated { if self?.open == true { self?.shutter() } }
@@ -202,6 +207,7 @@ final class CameraModel {
                 Task { @MainActor in
                     let id = await Self.save(data)
                     if let id {
+                        self.lastID = id
                         if let hint { Trick.saveHint(hint, for: id) }
                         self.onSaved?(id)
                     }

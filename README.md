@@ -37,7 +37,7 @@ Hele tricket kan laves i appen. Kamera-UI'en er taget fra [digital-change](https
 1. **Åbn kameraet:** kamera-knappen i kortlisten, panelet (*Åbn kameraet*) eller *Start i kameraet*.
 2. **Tryk på kortet** i søgeren. Den gule firkant sætter fokus og lys dér, og appen husker punktet: kortet findes kun dér (et lyst vindue i baggrunden kan ikke vinde).
 3. **Tag billedet** (udløseren eller lyd ned). Det gemmes også i den rigtige kamerarulle.
-4. **Tegn kortet i søgeren** (usynligt): swipe mod kuløren, op ♥, venstre ♣, højre ♠, ned ♦. Tegn så værdien: A, 2-10 (eller X), J, Q, K. Efter en kort pause er kortet valgt (uden vibration).
+4. **Tegn kortet i søgeren** (usynligt): swipe mod kuløren, op ♥, venstre ♣, højre ♠, ned ♦. Tegn så værdien: A, 2-10 (eller X), J, Q, K. Efter en kort pause er kortet valgt (uden vibration), og miniaturen nederst til venstre viser det skiftede kort.
 5. **Tryk på miniaturen** nederst til venstre: "Fotos" åbner på billedet. Det tegnede kort står allerede på billedet (fake), og swipet virker som normalt (*Swipe* i panelet).
 
 Hold øverst til venstre i kameraet = kortlisten. **Lær appen din håndskrift** (panelet → *Lær min håndskrift*: hver værdi 3 gange, ca. 1 min.). Genkendelsen bliver langt sikrere. *Øv* viser, hvad der blev læst. Panelet: streg (Ingen, Svag, Tydelig), pause før kortet vælges, lille vibration, bag- eller frontkamera.

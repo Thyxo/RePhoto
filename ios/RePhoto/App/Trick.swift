@@ -64,6 +64,8 @@ final class Trick {
     /// Ny metode (beta): det gamle kort, som det blev genkendt (nil = ikke genkendt / klassisk metode)
     var oldCard: Card?
     var rev = 0                     // tælles op, når miniaturerne skal hentes igen
+    /// Miniaturen med kortet (til kameraets miniature-knap); nil = intet kort på billedet
+    private(set) var thumb: (id: String, image: CGImage)?
     /// "Prøv igen": hvilket bud på kortet der bruges (0 = det bedste), og hvor mange der er
     private(set) var attempt = 0
     private(set) var alternatives = 0
@@ -318,10 +320,13 @@ final class Trick {
     private func updateThumbs(old: TrickView?) {
         let v = view
         if let v, v.overlay != nil, v.swipe != .reveal, let bs = v.small, let bb = v.big {
-            TrickThumbs.shared.set(src: v.src, small: Compositor.compose(base: bs, overlay: v.overlay, maxPx: 220),
+            let small = Compositor.compose(base: bs, overlay: v.overlay, maxPx: 220)
+            TrickThumbs.shared.set(src: v.src, small: small,
                                    big: Compositor.compose(base: bb, overlay: v.overlay, maxPx: 640))
+            thumb = small.map { (id: v.assetID, image: $0) }
         } else {
             TrickThumbs.shared.set(src: nil, small: nil, big: nil)
+            thumb = nil
         }
         staleSrcs = [old?.src, v?.src].compactMap { $0 }
         rev += 1
