@@ -3,6 +3,7 @@
 import AVFoundation
 import SwiftUI
 import UIKit
+import UIKit.UIGestureRecognizerSubclass
 
 /// Mål fra KameraPlus (393 × 852 pt). Alt skaleres efter skærmen.
 enum CamL {
@@ -161,20 +162,63 @@ private struct PreviewLayerView: UIViewRepresentable {
 }
 
 /// Fanger strøg med én finger. Et kort tryk (under 12 pt, under 0,35 sek.) er et tryk; resten er strøg.
-/// `trace`: none (usynligt) | faint | clear
+/// `trace`: none (usynligt) | faint | clear. Strøgene fanges af en egen gestus, der vinder over alt andet
+/// (et ark, der trækkes ned, tilbage-swipe, rulning), så et strøg aldrig afbrydes.
 struct SketchCanvas: UIViewRepresentable {
     var trace: String
     var onTap: (CGPoint) -> Void
     var onStroke: ([P2]) -> Void
 
+    /// Starter straks ved berøring; andre gestusser må vente, til den er færdig
+    final class DrawRecognizer: UIGestureRecognizer {
+        private(set) var points: [CGPoint] = []
+        private(set) var began = Date()
+        private(set) var moved = false
+
+        override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
+            guard points.isEmpty, let t = touches.first else {
+                for t in touches { ignore(t, for: event) }
+                return
+            }
+            points = [t.location(in: view)]
+            began = Date()
+            moved = false
+            state = .began
+        }
+
+        override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent) {
+            guard let t = touches.first else { return }
+            for c in event.coalescedTouches(for: t) ?? [t] { points.append(c.location(in: view)) }
+            if let f = points.first, let l = points.last, hypot(l.x - f.x, l.y - f.y) > 12 { moved = true }
+            state = .changed
+        }
+
+        override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) {
+            if let t = touches.first { points.append(t.location(in: view)) }
+            state = .ended
+        }
+
+        override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent) {
+            state = .cancelled
+        }
+
+        override func reset() {
+            super.reset()
+            points = []
+            moved = false
+        }
+
+        override func canBePrevented(by other: UIGestureRecognizer) -> Bool { false }
+        override func canPrevent(_ other: UIGestureRecognizer) -> Bool { true }
+        override func shouldBeRequiredToFail(by other: UIGestureRecognizer) -> Bool { true }
+    }
+
     final class V: UIView {
         var trace = "none"
         var onTap: (CGPoint) -> Void = { _ in }
         var onStroke: ([P2]) -> Void = { _ in }
-        private var points: [CGPoint] = []
-        private var began = Date()
-        private var moved = false
         private let line = CAShapeLayer()
+        private let draw = DrawRecognizer()
 
         override init(frame: CGRect) {
             super.init(frame: frame)
@@ -186,47 +230,41 @@ struct SketchCanvas: UIViewRepresentable {
             line.lineCap = .round
             line.lineJoin = .round
             layer.addSublayer(line)
+            draw.addTarget(self, action: #selector(handle(_:)))
+            draw.cancelsTouchesInView = true
+            draw.delaysTouchesBegan = false
+            addGestureRecognizer(draw)
         }
 
         required init?(coder: NSCoder) { fatalError() }
 
         private var alpha0: Float { trace == "clear" ? 0.85 : trace == "faint" ? 0.22 : 0 }
 
-        override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
-            guard let t = touches.first else { return }
-            points = [t.location(in: self)]
-            began = Date()
-            moved = false
-            line.removeAllAnimations()
-            line.opacity = alpha0
-            line.path = nil
-        }
-
-        override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {
-            guard let t = touches.first else { return }
-            for c in event?.coalescedTouches(for: t) ?? [t] { points.append(c.location(in: self)) }
-            if let f = points.first, let l = points.last, hypot(l.x - f.x, l.y - f.y) > 12 { moved = true }
-            if alpha0 > 0 {
+        @objc private func handle(_ g: DrawRecognizer) {
+            switch g.state {
+            case .began:
+                line.removeAllAnimations()
+                line.opacity = alpha0
+                line.path = nil
+            case .changed:
+                guard alpha0 > 0, let first = g.points.first else { return }
                 let p = UIBezierPath()
-                p.move(to: points[0])
-                for q in points.dropFirst() { p.addLine(to: q) }
+                p.move(to: first)
+                for q in g.points.dropFirst() { p.addLine(to: q) }
                 line.path = p.cgPath
+            case .ended:
+                let pts = g.points
+                if !g.moved && Date().timeIntervalSince(g.began) < 0.35, let p = pts.first {
+                    onTap(p)
+                } else if pts.count > 1 {
+                    onStroke(pts.map { P2(Double($0.x), Double($0.y)) })
+                }
+                fade()
+            case .cancelled, .failed:
+                fade()
+            default:
+                break
             }
-        }
-
-        override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
-            if let t = touches.first { points.append(t.location(in: self)) }
-            if !moved && Date().timeIntervalSince(began) < 0.35, let p = points.first {
-                onTap(p)
-            } else if points.count > 1 {
-                onStroke(points.map { P2(Double($0.x), Double($0.y)) })
-            }
-            fade()
-        }
-
-        override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) {
-            points = []
-            fade()
         }
 
         private func fade() {

@@ -23,6 +23,7 @@ struct HandwritingView: View {
 
             if mode == 0 { learn } else { practicePad }
         }
+        .interactiveDismissDisabled()       // arket må ikke trækkes ned, mens der tegnes
         .navigationTitle("Håndskrift")
         .navigationBarTitleDisplayMode(.inline)
         .onDisappear { task?.cancel() }
