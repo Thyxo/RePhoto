@@ -22,7 +22,6 @@ struct Settings: Codable, Equatable {
     // Kameraet (appens eget, med tegnepad)
     var cameraOnStart = false     // appen starter i kameraet
     var camBack = true            // bagkameraet (false = frontkameraet)
-    var camReveal = "swipeIn"     // swipe for fotos taget i appens kamera (som `reveal`): ægte først, swipe = kortet
     var drawTrace = "none"        // strøg i søgeren: none (usynlige) | faint | clear
     var drawPause = 0.9           // sekunder uden strøg = værdien er tegnet færdig
     var drawHaptic = false        // lille vibration når kortet er tegnet

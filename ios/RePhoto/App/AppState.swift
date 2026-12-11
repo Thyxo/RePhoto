@@ -130,10 +130,9 @@ final class AppState {
         applyMode()
     }
 
-    /// Fotos fra appens kamera har deres egen swipe-måde (standard: ægte først, swipe = kortet)
+    /// Swipe-måden (også for fotos fra appens kamera: kortet vises med det samme, som normalt)
     func applyMode() {
-        let cam = trick.assetID.map(Trick.fromCamera) ?? false
-        trick.setMode(cam ? s.camReveal : s.reveal)
+        trick.setMode(s.reveal)
     }
 
     /// "Prøv igen": glem justerede hjørner, analysér fotoet forfra og brug det næste bud på kortet
@@ -205,6 +204,11 @@ final class AppState {
             var n = 0
             while camera.saving && n < 60 { try? await Task.sleep(for: .milliseconds(50)); n += 1 }
             await reloadLibrary(force: false)
+            // vent til kortet er tegnet på fotoet: intet må skifte, mens billedet ses, så det skal være klar først
+            n = 0
+            while n < 160 && (trick.status == .loading || (trick.current != nil && trick.ready && !trick.shown)) {
+                try? await Task.sleep(for: .milliseconds(50)); n += 1
+            }
             camera.hide()
             if realLoaded > 0, !tiles.isEmpty { viewerIndex = tiles.count - 1 }
         }

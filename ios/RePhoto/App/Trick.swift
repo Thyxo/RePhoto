@@ -304,17 +304,6 @@ final class Trick {
         if let d = try? JSONEncoder().encode(p) { UserDefaults.standard.set(d, forKey: "rephoto.hint." + id) }
     }
 
-    /// Fotoet er taget med appens kamera
-    static func fromCamera(_ id: String) -> Bool {
-        Set(UserDefaults.standard.stringArray(forKey: "rephoto.camshots") ?? []).contains(id)
-    }
-
-    static func markCamera(_ id: String) {
-        var a = UserDefaults.standard.stringArray(forKey: "rephoto.camshots") ?? []
-        a.append(id)
-        UserDefaults.standard.set(Array(a.suffix(200)), forKey: "rephoto.camshots")
-    }
-
     private static func savedQuad(_ id: String) -> Quad? {
         guard let d = UserDefaults.standard.data(forKey: "rephoto.quad." + id) else { return nil }
         return try? JSONDecoder().decode(Quad.self, from: d)

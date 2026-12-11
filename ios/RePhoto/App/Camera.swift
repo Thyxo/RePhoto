@@ -203,7 +203,6 @@ final class CameraModel {
                     let id = await Self.save(data)
                     if let id {
                         if let hint { Trick.saveHint(hint, for: id) }
-                        Trick.markCamera(id)
                         self.onSaved?(id)
                     }
                     self.saving = false

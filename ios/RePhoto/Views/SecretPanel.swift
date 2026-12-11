@@ -82,11 +82,6 @@ struct SecretPanel: View {
                         Text("Bag").tag(true)
                         Text("Front").tag(false)
                     }
-                    Picker("Swipe (kamera-fotos)", selection: $app.s.camReveal) {
-                        Text("Ægte → fake").tag("swipeIn")
-                        Text("Fake → ægte").tag("swipe")
-                        Text("Altid fake").tag("ready")
-                    }
                     Picker("Streg når du tegner", selection: $app.s.drawTrace) {
                         Text("Ingen").tag("none")
                         Text("Svag").tag("faint")
