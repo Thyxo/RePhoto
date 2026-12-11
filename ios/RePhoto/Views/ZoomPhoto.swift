@@ -384,7 +384,8 @@ final class RubRecognizer: UIGestureRecognizer {
             let dx = p.x - s.x, dy = p.y - s.y
             guard hypot(dx, dy) > 6 else { return }
             vertical = abs(dy) >= abs(dx)
-            if startZone == .card || vertical { state = .began } else { fail() }
+            // kun oppefra og ned (fra kortet eller over/under det)
+            if vertical && dy > 0 { state = .began } else { fail() }
         } else if state == .began || state == .changed {
             state = .changed
         }

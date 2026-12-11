@@ -72,7 +72,7 @@ struct SecretPanel: View {
                         .onChange(of: app.s.volumeDown) { _, on in if on { VolumeButton.shared.start() } else { VolumeButton.shared.stop() } }
                     Toggle("Lille vibration ved valg", isOn: $app.s.haptics)
                 } header: { Text("Kortet") } footer: {
-                    Text("Hurtigere: hold 0,5 sek. på \"Bibliotek\" = kortlisten. Kortet huskes og lægges også på et foto, der tages bagefter. Fake → ægte: billedet viser det valgte kort; swipe op eller ned over kortet, så forsvinder det, og det ægte foto kommer frem (billedet står stille imens). Et nyt kortvalg gør klar igen. \"Originalen\" i kortlisten = nulstil.")
+                    Text("Hurtigere: hold 0,5 sek. på \"Bibliotek\" = kortlisten. Kortet huskes og lægges også på et foto, der tages bagefter. Fake → ægte: billedet viser det valgte kort; swipe oppefra og ned over kortet, så forsvinder det, og det ægte foto kommer frem (billedet står stille imens). Et nyt kortvalg gør klar igen. \"Originalen\" i kortlisten = nulstil.")
                 }
 
                 // MARK: Falsk hjemmeskærm
