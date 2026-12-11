@@ -64,6 +64,10 @@ final class Trick {
     /// Ny metode (beta): det gamle kort, som det blev genkendt (nil = ikke genkendt / klassisk metode)
     var oldCard: Card?
     var rev = 0                     // tælles op, når miniaturerne skal hentes igen
+    /// "Prøv igen": hvilket bud på kortet der bruges (0 = det bedste), og hvor mange der er
+    private(set) var attempt = 0
+    private(set) var alternatives = 0
+    @ObservationIgnored private var attemptFor: String?
 
     /// Det gitteret og fremviseren viser
     private(set) var view: TrickView?
@@ -103,10 +107,12 @@ final class Trick {
             return
         }
         let manual = Self.savedQuad(asset.localIdentifier)
+        if attemptFor != asset.localIdentifier { attempt = 0; attemptFor = asset.localIdentifier }
+        let att = attempt
         // fotoet analyseres og det valgte kort tegnes i ét stræk: intet vises, før begge dele er klar
         let code = current?.code
         let (c, o) = await Task.detached(priority: .userInitiated) { () -> (Compositor, Overlay?) in
-            let c = Compositor(image: img, manualQuad: manual, method: s.method)
+            let c = Compositor(image: img, manualQuad: manual, method: s.method, attempt: att)
             return (c, code.flatMap { c.overlay($0, s: s) })
         }.value
         guard myJob == job else { return }
@@ -126,6 +132,8 @@ final class Trick {
         oldIsBack = c.oldCardIsBack
         oldCard = c.matched.flatMap { Card.parse($0.name) }
         status = c.found ? .found : .guessed
+        alternatives = c.alternatives
+        attempt = c.choice
         overlay = o
         overlayCard = o == nil ? nil : current
         revealed = false
@@ -265,6 +273,12 @@ final class Trick {
             oldIsBack = comp.oldCardIsBack
             rerender(s: s)
         }
+    }
+
+    /// "Prøv igen": næste bud på kortet ved næste forberedelse af samme foto
+    func nextAttempt() {
+        if let id = assetID ?? loadingID { attemptFor = id }
+        attempt += 1
     }
 
     func forgetManualQuad() {

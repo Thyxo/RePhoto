@@ -20,6 +20,15 @@ struct CardList: View {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(status).font(.system(size: 15, weight: .semibold))
                     Text("Kort: \(t.current?.label ?? "originalen")").font(.system(size: 13)).foregroundStyle(.secondary)
+                    if t.base != nil || t.status == .guessed {
+                        // fotoet analyseres forfra, og næste bud på kortet bruges (forkert sted, halvt kort)
+                        Button { Task { await app.retryTrick() } } label: {
+                            Label(t.alternatives > 1 ? "Prøv igen (\(t.attempt + 1)/\(t.alternatives))" : "Prøv igen",
+                                  systemImage: "arrow.clockwise")
+                                .font(.system(size: 13, weight: .medium))
+                        }
+                        .disabled(t.status == .loading)
+                    }
                 }
                 Spacer()
                 if app.home.ready {

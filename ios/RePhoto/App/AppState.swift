@@ -116,6 +116,14 @@ final class AppState {
         await trick.prepare(asset: asset, src: src, s: s)
     }
 
+    /// "Prøv igen": glem justerede hjørner, analysér fotoet forfra og brug det næste bud på kortet
+    func retryTrick() async {
+        trick.forgetManualQuad()
+        trick.nextAttempt()
+        trick.clear()
+        await pickTrickPhoto()
+    }
+
     func requestPhotos() async {
         _ = await RealPhotos.shared.requestAccess()
         await reloadLibrary(force: true)

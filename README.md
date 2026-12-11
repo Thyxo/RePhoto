@@ -50,7 +50,7 @@ Samme hjemmeskærm og samme kort-input som i dine webapps (Stopwatch+, `fakehome
 
 | Område | Indhold |
 |---|---|
-| Billedet | Forhåndsvisning med den fundne ramme (grøn), det valgte kort, *Justér kortets hjørner* (med lup), *Find kortet igen*, *Vis fingre*, *Nulstil* |
+| Billedet | Forhåndsvisning med den fundne ramme (grøn), det valgte kort, *Justér kortets hjørner* (med lup), *Prøv igen – næste bud* (fotoet analyseres forfra, og næste fund bruges: den anden metode, så de næstbedste firkanter), *Vis fingre*, *Nulstil* |
 | Kortet | Alle 52 kort (som kortlisten), *Swipe* (fake → ægte / ægte → fake / altid fake), vibration ved valg |
 | Hvilket foto | *Nyeste* (standard) eller *Valgt* (et bestemt foto fra kamerarullen) |
 | Realisme | Lys, sort-niveau, blødhed, korn, kortets størrelse, bevar fingre, drej kortet |

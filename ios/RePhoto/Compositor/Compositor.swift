@@ -67,9 +67,14 @@ final class Compositor: @unchecked Sendable {
     /// Ny metode (beta): det gamle kort er genkendt (navn, og om det vender på hovedet i forhold til `quad`)
     private(set) var matched: (name: String, rot: Bool, score: Double)?
 
+    /// Antal forskellige bud på kortet (til "Prøv igen"), og hvilket der er brugt (0 = det bedste)
+    private(set) var alternatives = 0
+    private(set) var choice = 0
+
     /// `method`: "classic" (lyse områder + Vision) eller "match" (beta: kanter + genkendelse blandt de 52 kort;
-    /// findes intet sikkert kort, bruges den klassiske)
-    init(image: CGImage, manualQuad: Quad?, method: String = "classic") {
+    /// findes intet sikkert kort, bruges den klassiske). `attempt` > 0 ("Prøv igen"): brug det næste bud
+    /// (den anden metode, så de næstbedste firkanter); efter det sidste begyndes forfra.
+    init(image: CGImage, manualQuad: Quad?, method: String = "classic", attempt: Int = 0) {
         let w = image.width, h = image.height
         let bm = Self.pixels(image, w: w, h: h, background: .black)
         baseCG = bm.flatMap { Self.cgImage($0, premultiplied: false) } ?? image
@@ -82,30 +87,48 @@ final class Compositor: @unchecked Sendable {
         if let manualQuad {
             quad = manualQuad
             found = true
-        } else if let bm, method == "match" {
-            let vision = CardDetector.candidates(image).prefix(8).map { c in
-                c.quad.points.map { P2($0.x * Double(w), $0.y * Double(h)) }
+        } else if let bm {
+            let visionAll = CardDetector.candidates(image).prefix(8)
+            let vision = visionAll.map { c in c.quad.points.map { P2($0.x * Double(w), $0.y * Double(h)) } }
+            // genkendelse: altid med "match", ellers kun når der prøves igen
+            var match: CardMatch.Result?
+            if method == "match" || attempt > 0 {
+                match = CardMatch.locate(bm, extra: Array(vision), library: CardArt.library)
             }
-            if let r = CardMatch.locate(bm, extra: Array(vision), library: CardArt.library) {
-                let n = r.quad.map { P2($0.x / Double(w), $0.y / Double(h)) }
-                quad = Quad(tl: n[0], tr: n[1], br: n[2], bl: n[3])
-                found = true
-                matched = (r.name, r.rot, r.score)
-            }
-        }
-        if !found, !manual, let bm {
             // Visions firkanter og CardFinders lyse områder vurderes ens (lys kant, kontrast, størrelse); en firkant
             // inde i en større, der også ligner et kort (en pip, en hylde), taber.
-            let small = CardFinder.small(bm)
-            var cands = CardFinder.find(bm)
-            for c in CardDetector.candidates(image).prefix(8) {
-                let q = c.quad.points.map { P2($0.x * Double(w), $0.y * Double(h)) }
-                cands.append((q, CardFinder.score(small, quad: q) * (0.7 + 0.3 * min(1, c.score))))
+            var classic: [[P2]] = []
+            if method != "match" || match == nil || attempt > 0 {
+                let small = CardFinder.small(bm)
+                var cands = CardFinder.find(bm)
+                for (c, q) in zip(visionAll, vision) {
+                    cands.append((q, CardFinder.score(small, quad: q) * (0.7 + 0.3 * min(1, c.score))))
+                }
+                let ranked = CardFinder.rank(cands)
+                for (k, c) in ranked.enumerated() where c.score > (k == 0 ? 0.08 : 0.02) && classic.count < 6 {
+                    if k > 0 && attempt == 0 { break }
+                    classic.append(c.quad)
+                }
             }
-            if let best = CardFinder.rank(cands).first, best.score > 0.08 {
-                let r = best.quad.map { P2($0.x / Double(w), $0.y / Double(h)) }
-                quad = Quad(tl: r[0], tr: r[1], br: r[2], bl: r[3])
+            // rækkefølgen af bud: metodens bedste, den anden metodes bedste, så de næstbedste firkanter
+            var alts: [(q: [P2], m: CardMatch.Result?)] = []
+            func add(_ q: [P2], _ m: CardMatch.Result?) {
+                let c = CardFinder.center(q), sd = CardFinder.side(q)
+                if alts.contains(where: { (CardFinder.center($0.q) - c).length < 0.1 * sd && abs(CardFinder.side($0.q) - sd) < 0.15 * sd }) { return }
+                alts.append((q, m))
+            }
+            if method == "match", let m = match { add(m.quad, m) }
+            if let first = classic.first { add(first, nil) }
+            if method != "match", let m = match { add(m.quad, m) }
+            for q in classic.dropFirst() { add(q, nil) }
+            alternatives = alts.count
+            if !alts.isEmpty {
+                choice = attempt % alts.count
+                let a = alts[choice]
+                let n = a.q.map { P2($0.x / Double(w), $0.y / Double(h)) }
+                quad = Quad(tl: n[0], tr: n[1], br: n[2], bl: n[3])
                 found = true
+                if let m = a.m { matched = (m.name, m.rot, m.score) }
             }
         }
         if let bm { build(bm, turns: 0) }

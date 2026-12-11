@@ -44,9 +44,8 @@ struct SecretPanel: View {
                     }
                     if trick.base != nil {
                         Button("Justér kortets hjørner …") { editing = true }
-                        Button("Find kortet igen") {
-                            trick.forgetManualQuad()
-                            Task { await app.reloadLibrary(force: true); await forceReprepare() }
+                        Button(trick.alternatives > 1 ? "Prøv igen – næste bud (\(trick.attempt + 1)/\(trick.alternatives))" : "Prøv igen (analysér forfra)") {
+                            Task { await app.reloadLibrary(force: true); await app.retryTrick() }
                         }
                         Toggle("Vis fingre (rødt = bevares)", isOn: $showFingers)
                             .onChange(of: showFingers) { _, on in
@@ -184,11 +183,6 @@ struct SecretPanel: View {
             }
             pick = nil
         }
-    }
-
-    private func forceReprepare() async {
-        app.trick.clear()
-        await app.pickTrickPhoto()
     }
 
     private func applyChanges() {
